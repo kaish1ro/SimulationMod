@@ -1,0 +1,10 @@
+{
+  "type": "forge:add_spawns",
+  "biomes": [],
+  "spawners": {
+    "type": "midnight:nightshade",
+    "maxCount": 1,
+    "minCount": 1,
+    "weight": 10
+  }
+}

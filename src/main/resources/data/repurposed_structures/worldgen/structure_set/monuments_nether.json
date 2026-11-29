@@ -1,0 +1,18 @@
+{
+  "structures": [
+    {
+      "structure": "repurposed_structures:monument_nether",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "repurposed_structures:advanced_random_spread",
+    "salt": 322115398,
+    "spacing": 800,
+    "separation": 350,
+    "super_exclusion_zone": {
+      "chunk_count": 3,
+      "other_set": "#repurposed_structures:nether_monument_avoid"
+    }
+  }
+}

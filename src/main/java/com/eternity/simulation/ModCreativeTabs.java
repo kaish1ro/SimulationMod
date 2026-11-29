@@ -26,29 +26,29 @@ public class ModCreativeTabs {
                         // ── Осколок сердца (дроп с боссов, 4 шт. -> Heart Container) ──
                         output.accept(ModItems.HEART_SHARD.get());
 
-                        // ── Осколки пространства (дроп из разломов) ──────────
+                        // ── Пыль пространства (дроп из разломов) ───────────
+                        output.accept(ModItems.SPACE_DUST_RED.get());
+                        output.accept(ModItems.SPACE_DUST_BLUE.get());
+                        output.accept(ModItems.SPACE_DUST_PURPLE.get());
+                        output.accept(ModItems.SPACE_DUST_ELITE.get());
+
+                        // ── Осколки пространства ─────────────────────────────
                         output.accept(ModItems.SPACE_SHARD_RED.get());
                         output.accept(ModItems.SPACE_SHARD_BLUE.get());
                         output.accept(ModItems.SPACE_SHARD_PURPLE.get());
                         output.accept(ModItems.SPACE_SHARD_ELITE.get());
 
-                        // ── Пыль пространства ────────────────────────────────
-                        output.accept(ModItems.SPACE_DUST_RED.get());
-                        output.accept(ModItems.SPACE_DUST_BLUE.get());
-                        output.accept(ModItems.SPACE_DUST_PURPLE.get());
-                        output.accept(ModItems.SPACE_DUST_ORANGE.get());
-
                         // ── Кристаллы пространства ───────────────────────────
                         output.accept(ModItems.SPACE_CRYSTAL_RED.get());
                         output.accept(ModItems.SPACE_CRYSTAL_BLUE.get());
                         output.accept(ModItems.SPACE_CRYSTAL_PURPLE.get());
-                        output.accept(ModItems.SPACE_CRYSTAL_ORANGE.get());
+                        output.accept(ModItems.SPACE_CRYSTAL_ELITE.get());
 
                         // ── Кластеры пространства ────────────────────────────
                         output.accept(ModItems.SPACE_CLUSTER_RED.get());
                         output.accept(ModItems.SPACE_CLUSTER_BLUE.get());
                         output.accept(ModItems.SPACE_CLUSTER_PURPLE.get());
-                        output.accept(ModItems.SPACE_CLUSTER_ORANGE.get());
+                        output.accept(ModItems.SPACE_CLUSTER_ELITE.get());
 
                         // ── Финальные предметы ───────────────────────────────
                         output.accept(ModItems.SPACE_CRYSTAL_LARGE.get());

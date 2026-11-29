@@ -22,9 +22,6 @@ public class SimulationSavedData extends SavedData {
 
     private boolean dragonDefeated = false;
 
-    /** Флаг: Питер уже заспавнен в мире. */
-    private boolean observerSpawned = false;
-
     /**
      * Флаг: администратор снял WIP-блокировку с остальных измерений.
      * Командой /simportal unlock.
@@ -45,6 +42,8 @@ public class SimulationSavedData extends SavedData {
      * Ключ — UUID игрока, значение — список сообщений (включая system prompt).
      */
     private final Map<UUID, List<OllamaMessage>> observerHistory = new HashMap<>();
+    /** Прогресс fallback-сценария Наблюдателя; ключ тот же составной, что у истории. */
+    private final Map<UUID, Integer> observerFallbackStep = new HashMap<>();
 
     // ── Rift progression ─────────────────────────────────────────────────────
 
@@ -70,6 +69,15 @@ public class SimulationSavedData extends SavedData {
     private long dragonDefeatedAt    = 0L;
 
     /**
+     * Отладочный override для {@code ModEvents.onMobSpawnForScaling} — если >= 0,
+     * скейл мобов считает "прошедшие дни" отсюда напрямую, а не из
+     * {@link #dragonDefeatedAt}/{@code gameTime}. Не завязан на реальное время —
+     * не ломается, если запрошенное число дней больше возраста мира.
+     * -1 = override выключен, скейл считается по времени как обычно.
+     */
+    private double mobScaleDaysOverride = -1.0;
+
+    /**
      * Игровой тик, когда появится следующий разлом.
      * -1 = не запланировано. Персистится для детектора в будущем.
      */
@@ -84,6 +92,10 @@ public class SimulationSavedData extends SavedData {
 
     public long    getDragonDefeatedAt()    { return dragonDefeatedAt; }
     public void    setDragonDefeatedAt(long tick)  { dragonDefeatedAt = tick; setDirty(); }
+
+    public double  getMobScaleDaysOverride()      { return mobScaleDaysOverride; }
+    public void    setMobScaleDaysOverride(double v) { mobScaleDaysOverride = v; setDirty(); }
+    public void    clearMobScaleDaysOverride()     { mobScaleDaysOverride = -1.0; setDirty(); }
 
     public long    getNextRiftScheduledAt() { return nextRiftScheduledAt; }
     public void    setNextRiftScheduledAt(long tick) { nextRiftScheduledAt = tick; setDirty(); }
@@ -212,25 +224,51 @@ public class SimulationSavedData extends SavedData {
         setDirty();
     }
 
-    // ── Observer spawn ───────────────────────────────────────────────────────
+    // ── Observer spawn (по одному жителю на деревню) ──────────────────────────
+    // Ключ — ChunkPos.asLong() чанка, в котором стоит начало структуры деревни
+    // (StructureStart.getChunkPos()). Не даёт заспавнить второго жителя в той же
+    // деревне повторно при перезагрузке чанка.
 
-    public boolean isObserverSpawned() { return observerSpawned; }
+    private final java.util.Set<Long> observerVillageChunks = new java.util.HashSet<>();
 
-    public void setObserverSpawned(boolean value) {
-        this.observerSpawned = value;
+    public boolean isVillageChunkClaimed(long chunkPosLong) {
+        return observerVillageChunks.contains(chunkPosLong);
+    }
+
+    public void claimVillageChunk(long chunkPosLong) {
+        observerVillageChunks.add(chunkPosLong);
         setDirty();
     }
 
     // ── Observer dialog history ───────────────────────────────────────────────
+    // Ключ — производный UUID от пары (игрок, конкретный житель), не просто
+    // игрок — иначе разговор с одним жителем «утекал» бы в разговор с другим
+    // (общая история на всех сразу), теперь у каждого жителя своя память.
 
-    /** Возвращает копию истории диалога для заданного игрока (пустой список если нет). */
-    public List<OllamaMessage> getObserverHistory(UUID playerUUID) {
-        return new ArrayList<>(observerHistory.getOrDefault(playerUUID, List.of()));
+    public static UUID observerHistoryKey(UUID playerUUID, UUID observerUUID) {
+        return UUID.nameUUIDFromBytes((playerUUID.toString() + ":" + observerUUID.toString())
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
-    /** Сохраняет историю диалога для игрока. */
-    public void setObserverHistory(UUID playerUUID, List<OllamaMessage> history) {
-        observerHistory.put(playerUUID, new ArrayList<>(history));
+    /** Возвращает копию истории диалога для заданной пары (игрок, житель) (пустой список если нет). */
+    public List<OllamaMessage> getObserverHistory(UUID playerUUID, UUID observerUUID) {
+        return new ArrayList<>(observerHistory.getOrDefault(
+                observerHistoryKey(playerUUID, observerUUID), List.of()));
+    }
+
+    /** Сохраняет историю диалога для пары (игрок, житель). */
+    public void setObserverHistory(UUID playerUUID, UUID observerUUID, List<OllamaMessage> history) {
+        observerHistory.put(observerHistoryKey(playerUUID, observerUUID), new ArrayList<>(history));
+        setDirty();
+    }
+
+    /** Прогресс сценарного fallback-диалога (Ollama недоступна) для пары (игрок, житель). */
+    public int getObserverFallbackStep(UUID playerUUID, UUID observerUUID) {
+        return observerFallbackStep.getOrDefault(observerHistoryKey(playerUUID, observerUUID), 0);
+    }
+
+    public void setObserverFallbackStep(UUID playerUUID, UUID observerUUID, int step) {
+        observerFallbackStep.put(observerHistoryKey(playerUUID, observerUUID), step);
         setDirty();
     }
 
@@ -550,7 +588,8 @@ public class SimulationSavedData extends SavedData {
         tag.putBoolean("dragonDefeated", dragonDefeated);
         tag.putBoolean("witherDefeated", witherDefeated);
         tag.putBoolean("extraDimensionExplored", extraDimensionExplored);
-        tag.putBoolean("observerSpawned", observerSpawned);
+        tag.putLongArray("observerVillageChunks",
+                observerVillageChunks.stream().mapToLong(Long::longValue).toArray());
         tag.putBoolean("hasEnteredNether", hasEnteredNether);
         tag.putBoolean("portalWipUnlocked", portalWipUnlocked);
         tag.putBoolean("exitSceneTriggered", exitSceneTriggered);
@@ -560,6 +599,7 @@ public class SimulationSavedData extends SavedData {
         tag.putInt("riftEliteCount",       riftEliteCount);
         tag.putInt("riftNormalInCycle",    riftNormalInCycle);
         tag.putLong("dragonDefeatedAt",    dragonDefeatedAt);
+        tag.putDouble("mobScaleDaysOverride", mobScaleDaysOverride);
         tag.putLong("nextRiftScheduledAt", nextRiftScheduledAt);
         if (pendingRiftType != -1) {
             tag.putDouble("pendingRiftX",    pendingRiftX);
@@ -569,6 +609,7 @@ public class SimulationSavedData extends SavedData {
         }
 
         tag.put("observerHistories",  serializeHistories(observerHistory));
+        tag.put("observerFallbackSteps", serializeCounters(observerFallbackStep));
         tag.put("wandererHistories",  serializeHistories(wandererHistory));
         tag.put("wandererEncounters", serializeCounters(wandererEncounterCount));
         tag.put("playerLastSeen",     serializeLastSeen(playerLastSeen));
@@ -621,7 +662,7 @@ public class SimulationSavedData extends SavedData {
         data.dragonDefeated      = tag.getBoolean("dragonDefeated");
         data.witherDefeated      = tag.getBoolean("witherDefeated");
         data.extraDimensionExplored = tag.getBoolean("extraDimensionExplored");
-        data.observerSpawned     = tag.getBoolean("observerSpawned");
+        for (long l : tag.getLongArray("observerVillageChunks")) data.observerVillageChunks.add(l);
         data.hasEnteredNether    = tag.getBoolean("hasEnteredNether");
         data.portalWipUnlocked   = tag.getBoolean("portalWipUnlocked");
         data.exitSceneTriggered  = tag.getBoolean("exitSceneTriggered");
@@ -632,6 +673,9 @@ public class SimulationSavedData extends SavedData {
         data.riftEliteCount       = tag.getInt("riftEliteCount");
         data.riftNormalInCycle    = tag.getInt("riftNormalInCycle");
         data.dragonDefeatedAt     = tag.getLong("dragonDefeatedAt");
+        // getDouble возвращает 0 для отсутствующего ключа — используем contains для -1
+        data.mobScaleDaysOverride = tag.contains("mobScaleDaysOverride")
+                ? tag.getDouble("mobScaleDaysOverride") : -1.0;
         // getLong возвращает 0 для отсутствующего ключа — используем contains для -1
         data.nextRiftScheduledAt  = tag.contains("nextRiftScheduledAt")
                 ? tag.getLong("nextRiftScheduledAt") : -1L;
@@ -643,6 +687,7 @@ public class SimulationSavedData extends SavedData {
         }
 
         deserializeHistories(tag.getCompound("observerHistories"), data.observerHistory);
+        deserializeCounters(tag.getCompound("observerFallbackSteps"), data.observerFallbackStep);
         deserializeHistories(tag.getCompound("wandererHistories"),  data.wandererHistory);
         deserializeCounters(tag.getCompound("wandererEncounters"),  data.wandererEncounterCount);
         deserializeLastSeen(tag.getCompound("playerLastSeen"),      data.playerLastSeen);

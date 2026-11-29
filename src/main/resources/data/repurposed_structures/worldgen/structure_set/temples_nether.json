@@ -1,0 +1,30 @@
+{
+  "structures": [
+    {
+      "structure": "repurposed_structures:temple_nether_wasteland",
+      "weight": 1
+    },
+    {
+      "structure": "repurposed_structures:temple_nether_basalt",
+      "weight": 1
+    },
+    {
+      "structure": "repurposed_structures:temple_nether_warped",
+      "weight": 1
+    },
+    {
+      "structure": "repurposed_structures:temple_nether_crimson",
+      "weight": 1
+    },
+    {
+      "structure": "repurposed_structures:temple_nether_soul",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "repurposed_structures:advanced_random_spread",
+    "salt": 449097286,
+    "spacing": 82,
+    "separation": 40
+  }
+}

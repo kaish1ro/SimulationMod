@@ -36,8 +36,11 @@ public class ObserverEntity extends Villager {
         super(type, level, VillagerType.PLAINS);
         this.setVillagerData(this.getVillagerData().setProfession(VillagerProfession.NONE));
         this.setInvulnerable(true);
-        this.setCustomName(Component.literal("Питер").withStyle(ChatFormatting.DARK_GRAY));
         this.setCustomNameVisible(true);
+        // Имя ставит спавнер (ObserverSpawnHandler) сразу после создания — по
+        // одному жителю на деревню, имя случайное из пула. "Питер" — запасное
+        // имя на случай, если спавнер почему-то не успел его выставить.
+        this.setCustomName(Component.literal("Питер").withStyle(ChatFormatting.DARK_GRAY));
     }
 
     // ── AI — только осмотр, никакого блуждания ───────────────────────────────
@@ -61,6 +64,9 @@ public class ObserverEntity extends Villager {
         if (playerNearby) {
             noPlayerTicks = 0;
             if (!modelLoaded) {
+                // Заодно обновляем кэш доступности — к моменту ПКМ уже будем
+                // знать, открывать LLM-диалог или fallback-сценарий.
+                ollamaClient.refreshAvailabilityAsync();
                 ollamaClient.loadModel();
                 modelLoaded = true;
             }
@@ -88,10 +94,23 @@ public class ObserverEntity extends Villager {
             modelLoaded = true;
         }
 
+        // Режим диалога фиксируется на момент открытия экрана: Ollama недоступна —
+        // сценарный fallback с кнопками-вопросами, доступна — обычный LLM-чат.
+        boolean fallback = !com.eternity.simulation.ollama.OllamaClient.lastKnownAvailable();
+        ollamaClient.refreshAvailabilityAsync(); // освежаем кэш к следующему открытию
+
+        java.util.List<String> questions;
+        if (fallback) {
+            questions = ObserverFallbackDialog.beginSession(sp, this.getUUID());
+        } else {
+            ObserverFallbackDialog.endSession(sp.getUUID(), this.getUUID());
+            questions = java.util.List.of();
+        }
+
         String name = getCustomName() != null ? getCustomName().getString() : "Питер";
         NetworkHandler.CHANNEL.send(
             PacketDistributor.PLAYER.with(() -> sp),
-            new OpenObserverDialogPacket(this.getUUID(), name)
+            new OpenObserverDialogPacket(this.getUUID(), name, false, questions)
         );
         return InteractionResult.sidedSuccess(false);
     }

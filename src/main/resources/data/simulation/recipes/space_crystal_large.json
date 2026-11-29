@@ -1,10 +1,10 @@
 {
   "type": "minecraft:crafting_shaped",
-  "pattern": ["BR", "OP"],
+  "pattern": ["BR", "EP"],
   "key": {
     "B": { "item": "simulation:space_cluster_blue" },
     "R": { "item": "simulation:space_cluster_red" },
-    "O": { "item": "simulation:space_cluster_orange" },
+    "E": { "item": "simulation:space_cluster_elite" },
     "P": { "item": "simulation:space_cluster_purple" }
   },
   "result": { "item": "simulation:space_crystal_large", "count": 1 }

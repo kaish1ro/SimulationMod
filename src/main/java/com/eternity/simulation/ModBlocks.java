@@ -65,6 +65,17 @@ public class ModBlocks {
             )
     );
 
+    public static final RegistryObject<Block> LAYER_BARRIER = BLOCKS.register(
+            "layer_barrier",
+            () -> new Block(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.STONE)
+                            .strength(-1.0F, 3_600_000.0F)
+                            .sound(SoundType.DEEPSLATE)
+                            .requiresCorrectToolForDrops()
+            )
+    );
+
     public static final RegistryObject<Item> SIMULATION_WORKBENCH_ITEM = BLOCK_ITEMS.register(
         "technical_workbench",
         () -> new BlockItem(SIMULATION_WORKBENCH.get(), new Item.Properties())

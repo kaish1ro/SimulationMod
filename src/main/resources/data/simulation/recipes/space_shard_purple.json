@@ -1,0 +1,6 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": ["DDD", "DDD", "DDD"],
+  "key": { "D": { "item": "simulation:space_dust_purple" } },
+  "result": { "item": "simulation:space_shard_purple", "count": 1 }
+}

@@ -15,6 +15,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.MissingMappingsEvent;
 import net.minecraftforge.registries.RegistryObject;
 
 import java.util.List;
@@ -34,12 +35,6 @@ public class ModItems {
         () -> new Item(new Item.Properties().rarity(Rarity.RARE))
     );
 
-    // ── Декоративная иконка-лицо Invoker (замена яйца-спавнера в UI) ──────────
-    public static final RegistryObject<Item> INVOKER_FACE_ICON = ITEMS.register(
-        "invoker_face_icon",
-        () -> new Item(new Item.Properties())
-    );
-
     // ── Осколки пространства (дроп из разломов) ───────────────────────────────
     public static final RegistryObject<Item> SPACE_SHARD_RED    = ITEMS.register("space_shard_red",
         () -> new Item(new Item.Properties().rarity(Rarity.UNCOMMON)));
@@ -57,17 +52,17 @@ public class ModItems {
         () -> new Item(new Item.Properties().rarity(Rarity.UNCOMMON)));
     public static final RegistryObject<Item> SPACE_DUST_PURPLE = ITEMS.register("space_dust_purple",
         () -> new Item(new Item.Properties().rarity(Rarity.UNCOMMON)));
-    public static final RegistryObject<Item> SPACE_DUST_ORANGE = ITEMS.register("space_dust_orange",
+    public static final RegistryObject<Item> SPACE_DUST_ELITE = ITEMS.register("space_dust_elite",
         () -> new Item(new Item.Properties().rarity(Rarity.UNCOMMON)));
 
-    // ── Кристалл пространства (8 пыли + аметист по середине) ─────────────────
+    // ── Кристалл пространства (8 осколков + аметист по середине) ────────────
     public static final RegistryObject<Item> SPACE_CRYSTAL_RED    = ITEMS.register("space_crystal_red",
         () -> new Item(new Item.Properties().rarity(Rarity.UNCOMMON)));
     public static final RegistryObject<Item> SPACE_CRYSTAL_BLUE   = ITEMS.register("space_crystal_blue",
         () -> new Item(new Item.Properties().rarity(Rarity.UNCOMMON)));
     public static final RegistryObject<Item> SPACE_CRYSTAL_PURPLE = ITEMS.register("space_crystal_purple",
         () -> new Item(new Item.Properties().rarity(Rarity.UNCOMMON)));
-    public static final RegistryObject<Item> SPACE_CRYSTAL_ORANGE = ITEMS.register("space_crystal_orange",
+    public static final RegistryObject<Item> SPACE_CRYSTAL_ELITE = ITEMS.register("space_crystal_elite",
         () -> new Item(new Item.Properties().rarity(Rarity.UNCOMMON)));
 
     // ── Кластер пространства (3 кристалла одного цвета) ──────────────────────
@@ -77,8 +72,21 @@ public class ModItems {
         () -> new Item(new Item.Properties().rarity(Rarity.RARE)));
     public static final RegistryObject<Item> SPACE_CLUSTER_PURPLE = ITEMS.register("space_cluster_purple",
         () -> new Item(new Item.Properties().rarity(Rarity.RARE)));
-    public static final RegistryObject<Item> SPACE_CLUSTER_ORANGE = ITEMS.register("space_cluster_orange",
+    public static final RegistryObject<Item> SPACE_CLUSTER_ELITE = ITEMS.register("space_cluster_elite",
         () -> new Item(new Item.Properties().rarity(Rarity.RARE)));
+
+    /** Preserve stacks created before the orange rift line was renamed to elite. */
+    public static void remapLegacySpaceItems(MissingMappingsEvent event) {
+        for (MissingMappingsEvent.Mapping<Item> mapping :
+                event.getMappings(ForgeRegistries.Keys.ITEMS, SimulationMod.MODID)) {
+            switch (mapping.getKey().getPath()) {
+                case "space_dust_orange" -> mapping.remap(SPACE_DUST_ELITE.get());
+                case "space_crystal_orange" -> mapping.remap(SPACE_CRYSTAL_ELITE.get());
+                case "space_cluster_orange" -> mapping.remap(SPACE_CLUSTER_ELITE.get());
+                case "invoker_face_icon" -> mapping.ignore();
+            }
+        }
+    }
 
     // ── Большой кристалл пространства (4 кластера по одному каждого цвета) ───
     public static final RegistryObject<Item> SPACE_CRYSTAL_LARGE = ITEMS.register("space_crystal_large",

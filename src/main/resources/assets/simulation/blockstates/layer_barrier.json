@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "simulation:block/layer_barrier"
+    }
+  }
+}

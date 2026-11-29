@@ -147,6 +147,7 @@ dependencies {
     compileOnly files('C:/Users/Alex5/Documents/modpack/Client/mods/jei-1.20.1-forge-15.20.0.130.jar')
     compileOnly files('C:/Users/Alex5/Documents/modpack/Client/mods/Patchouli-1.20.1-85-FORGE.jar')
     compileOnly files('C:/Users/Alex5/Documents/modpack/Client/mods/mcef-forge-2.1.6-1.20.1.jar')
+    implementation fg.deobf(files('C:/Users/Alex5/Documents/modpack/Client/mods/geckolib-forge-1.20.1-4.8.3.jar'))
     // Нужен на classpath для Mixin AP (IceBroodMotherHurtMixin таргетит её класс строкой) —
     // сама зависимость не деобфусцирована, поэтому из обычного Java-кода её API не вызываем.
     compileOnly files('C:/Users/Alex5/Documents/modpack/Client/mods/threateningly_mobs-1.1.1-forge-1.20.1.jar')

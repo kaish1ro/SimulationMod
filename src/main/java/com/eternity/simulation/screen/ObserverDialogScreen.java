@@ -56,9 +56,18 @@ public class ObserverDialogScreen extends Screen {
     private final List<Component> rawMessages = new ArrayList<>();
     private final List<WrappedLine> lines = new ArrayList<>();
 
+    /**
+     * Сценарный режим (Ollama недоступна): вместо поля ввода — кнопки с
+     * готовыми вопросами. Список обновляется с каждым ответом сервера.
+     */
+    private final boolean fallbackMode;
+    private final List<String> currentQuestions = new ArrayList<>();
+    private final List<Button> questionButtons = new ArrayList<>();
+
     private int panelX, panelY;
     private int msgAreaY, msgAreaH, msgAreaW;
     private int lineH;
+    private int bottomH;
 
     private EditBox inputBox;
     private Button  sendButton;
@@ -68,16 +77,23 @@ public class ObserverDialogScreen extends Screen {
 
     // ── Конструкторы ─────────────────────────────────────────────────────────
 
-    public ObserverDialogScreen(UUID observerUuid, String npcName, boolean autoFirstMessage) {
+    public ObserverDialogScreen(UUID observerUuid, String npcName, boolean autoFirstMessage,
+                                List<String> fallbackQuestions) {
         super(Component.literal(npcName));
         this.observerUuid     = observerUuid;
         this.npcName          = npcName;
         this.autoFirstMessage = autoFirstMessage;
+        this.fallbackMode     = fallbackQuestions != null && !fallbackQuestions.isEmpty();
+        if (this.fallbackMode) this.currentQuestions.addAll(fallbackQuestions);
+    }
+
+    public ObserverDialogScreen(UUID observerUuid, String npcName, boolean autoFirstMessage) {
+        this(observerUuid, npcName, autoFirstMessage, List.of());
     }
 
     /** Обратная совместимость: без авто-отправки (для Наблюдателя). */
     public ObserverDialogScreen(UUID observerUuid, String npcName) {
-        this(observerUuid, npcName, false);
+        this(observerUuid, npcName, false, List.of());
     }
 
     // ── Инициализация ────────────────────────────────────────────────────────
@@ -87,12 +103,18 @@ public class ObserverDialogScreen extends Screen {
         panelX = (this.width  - PANEL_W) / 2;
         panelY = (this.height - PANEL_H) / 2;
 
+        bottomH  = fallbackMode ? currentQuestions.size() * 20 + 6 : INPUT_H;
         msgAreaW = PANEL_W - PADDING * 2;
         msgAreaY = panelY + HEADER_H + 2;
-        msgAreaH = PANEL_H - HEADER_H - 2 - INPUT_H - 2;
+        msgAreaH = PANEL_H - HEADER_H - 2 - bottomH - 2;
         lineH    = this.font.lineHeight + LINE_GAP;
 
         rewrapLines();
+
+        if (fallbackMode) {
+            rebuildQuestionButtons();
+            return;
+        }
 
         int inputY = panelY + PANEL_H - INPUT_H + 4;
         int inputW = PANEL_W - PADDING * 2 - 28;
@@ -121,6 +143,38 @@ public class ObserverDialogScreen extends Screen {
         }
     }
 
+    /** Пересоздаёт кнопки-вопросы fallback-режима по {@link #currentQuestions}. */
+    private void rebuildQuestionButtons() {
+        for (Button b : questionButtons) this.removeWidget(b);
+        questionButtons.clear();
+
+        int y = panelY + PANEL_H - bottomH + 4;
+        for (String question : currentQuestions) {
+            Button b = Button.builder(Component.literal(question), btn -> sendQuestion(question))
+                .bounds(panelX + PADDING, y, PANEL_W - PADDING * 2, 18)
+                .build();
+            b.active = !isPending;
+            questionButtons.add(b);
+            this.addRenderableWidget(b);
+            y += 20;
+        }
+    }
+
+    /** Fallback-режим: игрок выбрал вопрос кнопкой. */
+    private void sendQuestion(String question) {
+        if (isPending) return;
+        addMessage(
+            Component.empty()
+                .append(Component.literal("Ты: ").withStyle(ChatFormatting.GOLD))
+                .append(Component.literal(question).withStyle(ChatFormatting.WHITE)),
+            COL_PLAYER
+        );
+        NetworkHandler.CHANNEL.sendToServer(new ObserverMessagePacket(observerUuid, question));
+        isPending = true;
+        thinkTick = 0;
+        for (Button b : questionButtons) b.active = false;
+    }
+
     // ── Render ───────────────────────────────────────────────────────────────
 
     @Override
@@ -140,7 +194,7 @@ public class ObserverDialogScreen extends Screen {
 
         // Разделители
         gg.fill(panelX + 4, panelY + HEADER_H,          panelX + PANEL_W - 4, panelY + HEADER_H + 1,          COL_SEP);
-        gg.fill(panelX + 4, panelY + PANEL_H - INPUT_H, panelX + PANEL_W - 4, panelY + PANEL_H - INPUT_H + 1, COL_SEP);
+        gg.fill(panelX + 4, panelY + PANEL_H - bottomH, panelX + PANEL_W - 4, panelY + PANEL_H - bottomH + 1, COL_SEP);
 
         renderMessages(gg);
         super.render(gg, mx, my, partial);
@@ -186,7 +240,7 @@ public class ObserverDialogScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if ((keyCode == 257 || keyCode == 335) && sendButton.active) {
+        if ((keyCode == 257 || keyCode == 335) && sendButton != null && sendButton.active) {
             trySend();
             return true;
         }
@@ -234,11 +288,13 @@ public class ObserverDialogScreen extends Screen {
     // ── Приём ответа от сервера ───────────────────────────────────────────────
 
     /**
-     * @param response   текст ответа
-     * @param isError    true — ошибка Ollama или «ещё думает»
-     * @param closeAfter true — диалог завершён, запускаем таймер закрытия
+     * @param response      текст ответа
+     * @param isError       true — ошибка Ollama или «ещё думает»
+     * @param closeAfter    true — диалог завершён, запускаем таймер закрытия
+     * @param nextQuestions fallback-режим: варианты вопросов следующего шага
      */
-    public void receiveResponse(String response, boolean isError, boolean closeAfter) {
+    public void receiveResponse(String response, boolean isError, boolean closeAfter,
+                                List<String> nextQuestions) {
         if (isError && !response.isEmpty()) {
             addMessage(Component.literal(response), COL_SYSTEM);
             return;
@@ -261,6 +317,18 @@ public class ObserverDialogScreen extends Screen {
             );
         }
 
+        if (fallbackMode) {
+            if (nextQuestions != null && !nextQuestions.isEmpty()) {
+                currentQuestions.clear();
+                currentQuestions.addAll(nextQuestions);
+            }
+            // Пересчитываем низ панели (число кнопок могло измениться) и оживляем кнопки
+            bottomH  = currentQuestions.size() * 20 + 6;
+            msgAreaH = PANEL_H - HEADER_H - 2 - bottomH - 2;
+            rebuildQuestionButtons();
+            return;
+        }
+
         if (closeAfter && !isError) {
             // Блокируем ввод — диалог завершён, игрок читает и закрывает сам (ESC)
             if (inputBox   != null) inputBox.setEditable(false);
@@ -273,7 +341,12 @@ public class ObserverDialogScreen extends Screen {
 
     /** Обратная совместимость — без closeAfter. */
     public void receiveResponse(String response, boolean isError) {
-        receiveResponse(response, isError, false);
+        receiveResponse(response, isError, false, List.of());
+    }
+
+    /** Обратная совместимость — без fallback-вопросов. */
+    public void receiveResponse(String response, boolean isError, boolean closeAfter) {
+        receiveResponse(response, isError, closeAfter, List.of());
     }
 
     // ── Вспомогательные ──────────────────────────────────────────────────────

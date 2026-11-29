@@ -11,6 +11,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.ModelEvent;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
+import net.minecraftforge.client.event.RegisterDimensionSpecialEffectsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
@@ -19,6 +20,12 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
         bus = Mod.EventBusSubscriber.Bus.MOD,
         value = Dist.CLIENT)
 public class ClientEvents {
+
+    @SubscribeEvent
+    public static void onRegisterDimensionEffects(RegisterDimensionSpecialEffectsEvent event) {
+        event.register(new net.minecraft.resources.ResourceLocation(SimulationMod.MODID, "mines"),
+                MinesDimensionEffects.INSTANCE);
+    }
 
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
@@ -43,7 +50,10 @@ public class ClientEvents {
         // Оба NPC выглядят как обычные жители (текстуру заменим позже)
         event.registerEntityRenderer(ModEntities.SIMULATION_NPC.get(), VillagerRenderer::new);
         event.registerEntityRenderer(ModEntities.OBSERVER.get(),        VillagerRenderer::new);
+        event.registerEntityRenderer(ModEntities.PLOT_GUIDE.get(), VillagerRenderer::new);
         event.registerEntityRenderer(ModEntities.WANDERER.get(),        WandererRenderer::new);
+        event.registerEntityRenderer(ModEntities.MINES_BLACKSMITH.get(), MinesBlacksmithRenderer::new);
         event.registerEntityRenderer(ModEntities.RIFT.get(),            RiftRenderer::new);
     }
+
 }

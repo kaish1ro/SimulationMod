@@ -89,7 +89,22 @@
     "yung_mineshaft": {
       "trigger": "yungsapi:structure_location",
       "conditions": {
-        "feature": "bettermineshafts:mineshaft_acacia"
+        "feature": "bettermineshafts:mineshaft_acacia",
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "position": {
+                  "y": {
+                    "max": 50.0
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     "yung_nether_fortress": {
@@ -259,7 +274,12 @@
             "entity": "this",
             "predicate": {
               "location": {
-                "structure": "repurposed_structures:mineshaft_birch"
+                "structure": "repurposed_structures:mineshaft_birch",
+                "position": {
+                  "y": {
+                    "max": 50.0
+                  }
+                }
               }
             }
           }

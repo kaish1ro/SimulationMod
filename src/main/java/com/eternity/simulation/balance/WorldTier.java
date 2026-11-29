@@ -5,9 +5,8 @@ import com.eternity.simulation.quests.SimulationQuestState;
 import net.minecraft.server.MinecraftServer;
 
 /**
- * Единая шкала мировых тиров (0..5) — один и тот же тир одновременно определяет
- * множитель урона капнутого стороннего оружия/брони И (в будущем) множитель
- * здоровья/урона боссов того же тира. См. {@code equipment_balance_v2.xlsx}.
+ * Единая шкала мировых тиров (1..5). Сейчас она используется только
+ * для старого капа брони Legendary Monsters. Оружие от мирового тира не зависит.
  *
  * <p>Порядок событий скорректирован под реальную прогрессию мода (в отличие от
  * исходной таблицы): дракон в {@code ModEvents.onEntityTravelToDimension}
@@ -26,15 +25,15 @@ public final class WorldTier {
 
     private WorldTier() {}
 
-    public record TierStats(double damageMult, double abilityMult, double speedMult) {}
+    public record TierStats(double armorMult) {}
 
     private static final TierStats[] TIERS = {
         null, // индекс 0 не используется, тиры нумеруются с 1
-        new TierStats(1.00, 0.40, 1.00), // 1 — ванильный потолок
-        new TierStats(1.25, 0.55, 1.00), // 2 — убит Wither
-        new TierStats(1.55, 0.70, 1.00), // 3 — убит Ender Dragon
-        new TierStats(1.90, 0.85, 1.05), // 4 — доп. мир после дракона
-        new TierStats(2.40, 1.00, 1.10), // 5 — эндгейм Simulation
+        new TierStats(1.00), // 1 — ванильный потолок
+        new TierStats(1.25), // 2 — убит Wither
+        new TierStats(1.55), // 3 — убит Ender Dragon
+        new TierStats(1.90), // 4 — доп. мир после дракона
+        new TierStats(2.40), // 5 — эндгейм Simulation
     };
 
     /** @return текущий мировой тир (1..5) — вычисляется от существующих флагов прогресса, ничего не хранит отдельно. */

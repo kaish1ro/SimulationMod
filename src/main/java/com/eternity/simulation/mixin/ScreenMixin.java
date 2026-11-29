@@ -2,6 +2,7 @@ package com.eternity.simulation.mixin;
 
 import com.eternity.simulation.client.CustomMenuScreen;
 import com.eternity.simulation.client.MenuBackground;
+import com.eternity.simulation.client.MenuReplacer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -25,6 +26,7 @@ public abstract class ScreenMixin {
 
     @Inject(method = "renderDirtBackground", at = @At("HEAD"), cancellable = true)
     private void simulation$replaceDirt(GuiGraphics g, CallbackInfo ci) {
+        if (!MenuReplacer.ENABLED) return;                   // временно выключено, см. MenuReplacer.ENABLED
         Screen self = (Screen) (Object) this;
         if (self instanceof CustomMenuScreen) return;        // у нас собственный браузер-фон
         if (Minecraft.getInstance().level != null) return;   // в игре землю не рисуют

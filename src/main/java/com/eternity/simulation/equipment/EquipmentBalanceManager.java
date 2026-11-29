@@ -49,17 +49,6 @@ public class EquipmentBalanceManager {
     private static final UUID CATACLYSM_TOUGH_UUID   = UUID.fromString("b3c4d5e6-f7a8-9012-cdef-012345678907");
     private static final UUID CATACLYSM_KB_UUID      = UUID.fromString("c4d5e6f7-a8b9-0123-def0-123456789018");
 
-    /**
-     * Железно-тирные крафтовые предметы Cataclysm — оставляем оригинальные статы,
-     * не применяем stage-cap. Black Steel = ~6 урона, аналог железа.
-     */
-    private static final Set<String> CATACLYSM_IRON_TIER = Set.of(
-        "cataclysm:black_steel_sword",
-        "cataclysm:black_steel_axe",
-        "cataclysm:black_steel_pickaxe",
-        "cataclysm:black_steel_shovel"
-    );
-
     // ── Voidscape cooldown ────────────────────────────────────────────────────
 
     private static final Map<UUID, Long> voidCooldown = new HashMap<>();
@@ -121,7 +110,7 @@ public class EquipmentBalanceManager {
             }
         }
 
-        // Урон оружия Cataclysm теперь считается общей NBT-системой апгрейдов в balance.WeaponBalanceEvents.
+        // Урон легендарного оружия Cataclysm фиксирует balance.WeaponBalanceEvents.
 
         // ── Cataclysm броня: кап до незеритового уровня (только вниз) ───────────
         // Незерит: шлем/сапоги=3, нагрудник=8, поножи=6, вязкость=3, кб=0.1 за предмет.

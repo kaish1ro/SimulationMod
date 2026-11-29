@@ -19,8 +19,8 @@ import java.util.Map;
 /**
  * Attribute caps for third-party boss weapons.
  *
- * <p>Raw LM/Cataclysm drops and crafts are always fixed stage 0 bases. Further
- * power comes from the NBT upgrade stage on that exact item stack.
+ * <p>Raw LM/Cataclysm drops and crafts always use fixed base values. Weapon
+ * upgrades are intentionally deferred until the Mines progression is built.
  */
 @Mod.EventBusSubscriber(modid = SimulationMod.MODID)
 public final class WeaponBalanceEvents {
@@ -30,41 +30,41 @@ public final class WeaponBalanceEvents {
     private static final String LM_NAMESPACE = "legendary_monsters";
     private static final String CATACLYSM_NAMESPACE = "cataclysm";
 
-    private record WeaponCap(double stage0Damage, int maxStage) {}
+    private record WeaponCap(double damage) {}
 
     private static final Map<String, WeaponCap> LM_WEAPONS = Map.ofEntries(
-        cap("knights_sword", 10.0, 3),
-        cap("golden_halbert", 14.4, 3),
-        cap("axe_of_lightning", 8.8667, 6),
-        cap("dinosaur_bone_club", 8.5, 5),
-        cap("mossy_hammer", 12.8, 6),
-        cap("the_great_frost", 12.24, 5),
-        cap("withered_scythe", 10.7667, 5),
-        cap("the_tesseract", 10.08, 7),
-        cap("monstrous_anchor", 12.8, 7),
-        cap("chorus_blade", 12.24, 5),
-        cap("shattered_greatsword", 14.4, 3),
-        cap("resurrected_javelin", 10.0, 3),
-        cap("soul_great_sword", 10.08, 6),
-        cap("atom_splitter", 8.4, 7),
-        cap("fiery_jaw", 7.14, 5)
+        cap("knights_sword", 10.0),
+        cap("golden_halbert", 14.4),
+        cap("axe_of_lightning", 8.8667),
+        cap("dinosaur_bone_club", 8.5),
+        cap("mossy_hammer", 12.8),
+        cap("the_great_frost", 12.24),
+        cap("withered_scythe", 10.7667),
+        cap("the_tesseract", 10.08),
+        cap("monstrous_anchor", 12.8),
+        cap("chorus_blade", 12.24),
+        cap("shattered_greatsword", 14.4),
+        cap("resurrected_javelin", 10.0),
+        cap("soul_great_sword", 10.08),
+        cap("atom_splitter", 8.4),
+        cap("fiery_jaw", 7.14)
     );
 
     private static final Map<String, WeaponCap> CATACLYSM_WEAPONS = Map.ofEntries(
-        cap("gauntlet_of_guard", 10.0, 6),
-        cap("infernal_forge", 16.0, 6),
-        cap("tidal_claws", 10.0, 6),
-        cap("soul_render", 15.2381, 5),
-        cap("the_annihilator", 10.0, 5),
-        cap("ceraunus", 22.8571, 5),
-        cap("astrape", 11.4286, 5),
-        cap("meat_shredder", 11.4286, 5),
-        cap("ancient_spear", 11.4286, 5),
-        cap("the_incinerator", 11.4286, 6),
-        cap("gauntlet_of_bulwark", 11.0, 6),
-        cap("gauntlet_of_maelstrom", 11.0, 6),
-        cap("void_forge", 13.0, 6),
-        cap("the_immolator", 8.5, 5)
+        cap("gauntlet_of_guard", 10.0),
+        cap("infernal_forge", 16.0),
+        cap("tidal_claws", 10.0),
+        cap("soul_render", 15.2381),
+        cap("the_annihilator", 10.0),
+        cap("ceraunus", 22.8571),
+        cap("astrape", 11.4286),
+        cap("meat_shredder", 11.4286),
+        cap("ancient_spear", 11.4286),
+        cap("the_incinerator", 11.4286),
+        cap("gauntlet_of_bulwark", 11.0),
+        cap("gauntlet_of_maelstrom", 11.0),
+        cap("void_forge", 13.0),
+        cap("the_immolator", 8.5)
     );
 
     /** Vanilla netherite reference for old armor caps: [feet, legs, chest, head]. */
@@ -80,9 +80,7 @@ public final class WeaponBalanceEvents {
         if (event.getSlotType() == EquipmentSlot.MAINHAND || event.getSlotType() == EquipmentSlot.OFFHAND) {
             WeaponCap cap = weaponCap(id);
             if (cap != null) {
-                int stage = Math.min(WeaponUpgrade.getStage(event.getItemStack()), cap.maxStage());
-                double totalDamage = cap.stage0Damage() * WeaponProgression.stats(stage).damageMult();
-                replaceModifier(event, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE, totalDamage - 1.0);
+                replaceModifier(event, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE, cap.damage() - 1.0);
             }
             return;
         }
@@ -98,17 +96,17 @@ public final class WeaponBalanceEvents {
         int slotIndex = armorSlotIndex(event.getSlotType());
         if (slotIndex < 0) return;
 
-        double cappedArmor = NETHERITE_ARMOR[slotIndex] * stats.damageMult();
-        double cappedToughness = NETHERITE_TOUGHNESS * stats.damageMult();
-        double cappedKnockback = Math.min(NETHERITE_KNOCKBACK * stats.damageMult(), 1.0);
+        double cappedArmor = NETHERITE_ARMOR[slotIndex] * stats.armorMult();
+        double cappedToughness = NETHERITE_TOUGHNESS * stats.armorMult();
+        double cappedKnockback = Math.min(NETHERITE_KNOCKBACK * stats.armorMult(), 1.0);
 
         capIfExceeds(event, net.minecraft.world.entity.ai.attributes.Attributes.ARMOR, cappedArmor);
         capIfExceeds(event, net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS, cappedToughness);
         capIfExceeds(event, net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE, cappedKnockback);
     }
 
-    private static Map.Entry<String, WeaponCap> cap(String itemPath, double stage0Damage, int maxStage) {
-        return Map.entry(itemPath, new WeaponCap(stage0Damage, WeaponProgression.clampStage(maxStage)));
+    private static Map.Entry<String, WeaponCap> cap(String itemPath, double damage) {
+        return Map.entry(itemPath, new WeaponCap(damage));
     }
 
     private static WeaponCap weaponCap(ResourceLocation id) {

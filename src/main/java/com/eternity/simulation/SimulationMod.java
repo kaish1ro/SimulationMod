@@ -21,6 +21,11 @@ public class SimulationMod {
         ModGameRules.class.getName();
 
         IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
+        // MissingMappingsEvent — событие FORGE-шины, не mod-шины: подписка на modBus
+        // валит создание всего мода IllegalArgumentException'ом ещё на старте
+        // (Listener ... is not a subtype of IModBusEvent) и каскадом ломает
+        // загрузку ресурсов чужим модам (SolarFlux и т.п.).
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ModItems::remapLegacySpaceItems);
         ModEntities.ENTITY_TYPES.register(modBus);
         ModFluids.FLUID_TYPES.register(modBus);
         ModFluids.FLUIDS.register(modBus);

@@ -1,8 +1,6 @@
 {
   "type": "divinerpg:highest_ground",
-  "biomes": [
-    "minecraft:the_void"
-  ],
+  "biomes": [],
   "step": "surface_structures",
   "spawn_overrides": {},
   "terrain_adaptation": "none",

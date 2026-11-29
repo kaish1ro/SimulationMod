@@ -1,0 +1,12 @@
+{
+  "type": "deeperdarker:add",
+  "conditions": [
+    {
+      "condition": "forge:loot_table_id",
+      "loot_table_id": "simulation:disabled"
+    }
+  ],
+  "item": "deeperdarker:warden_upgrade_smithing_template",
+  "max": 1,
+  "min": 1
+}

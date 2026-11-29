@@ -2,5 +2,13 @@
   "parent": "item/generated",
   "textures": {
     "layer0": "simulation:item/heart_shard"
-  }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "custom_model_data": 900001
+      },
+      "model": "simulation:item/invoker_face_icon"
+    }
+  ]
 }

@@ -35,7 +35,10 @@ public record CloseNpcDialogPacket(UUID npcUuid) {
                 // Чистим сессию — игрок закрыл экран вручную
                 WandererDialogHandler.INSTANCE.onDialogClosed(player.getUUID());
             }
-            // Для Observer — ничего не нужно
+            // Для Observer — закрываем fallback-сессию, если была (при следующем
+            // ПКМ режим будет выбран заново по актуальной доступности Ollama)
+            com.eternity.simulation.entity.ObserverFallbackDialog
+                    .endSession(player.getUUID(), msg.npcUuid());
         });
         ctx.get().setPacketHandled(true);
     }

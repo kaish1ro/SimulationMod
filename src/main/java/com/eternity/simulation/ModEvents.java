@@ -15,6 +15,7 @@ import com.eternity.simulation.castle.CastleConstants;
 import com.eternity.simulation.castle.CastleRoofSealTask;
 import com.eternity.simulation.castle.CastlePaintingRestoreTask;
 import com.eternity.simulation.command.CastleCommand;
+import com.eternity.simulation.command.MinesCommand;
 import com.eternity.simulation.command.PortalCommand;
 import com.eternity.simulation.command.RiftCommand;
 import com.eternity.simulation.command.SimEndCommand;
@@ -75,7 +76,10 @@ import net.minecraftforge.server.ServerLifecycleHooks;
 
 import java.util.Objects;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 @Mod.EventBusSubscriber(modid = SimulationMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public class ModEvents {
@@ -121,6 +125,10 @@ public class ModEvents {
         if (tfLevel != null) {
             CastlePaintingRestoreTask.restore(tfLevel);
         }
+
+        // Возобновляем слежение за боссами, чей бой шёл на момент рестарта сервера —
+        // реестр отслеживаемых боссов живёт в памяти, N в самих сущностях уже сохранён.
+        com.eternity.simulation.entity.BossPlayerScaleManager.rediscoverAfterRestart(server);
     }
 
     /**
@@ -283,7 +291,14 @@ public class ModEvents {
         }
     }
 
-    /** При входе босса в мир — масштабируем если он в теге scaled_bosses. */
+    /**
+     * При входе босса в мир — масштабируем по факту участия игроков в этом
+     * конкретном бою, см. {@code BossPlayerScaleManager} (заменяет старый
+     * глобальный "сколько игроков заходило за 3 дня" именно для мобов из тега
+     * scaled_bosses; {@link #getBossScale}/{@link #applyBossScale} остаются как
+     * есть для двух прямых вызовов — Страж замка и RiftSealingSequence, у них
+     * своя, отдельная от "мировых боссов" логика).
+     */
     @SubscribeEvent
     public static void onBossJoinLevel(EntityJoinLevelEvent event) {
         if (event.getLevel().isClientSide()) return;
@@ -295,14 +310,11 @@ public class ModEvents {
         var tags = mob.getTags();
         if (tags.contains("sealed_rift_boss") || tags.contains("tf_castle_guardian")) return;
 
-        applyBossScale(mob, getBossScale(sl));
+        com.eternity.simulation.entity.BossPlayerScaleManager.onBossSpawn(mob, sl);
     }
-
-    // ─── Спавн Наблюдателя в первой деревне ─────────────────────────────────────
 
     @SubscribeEvent
     public static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
-        ObserverSpawnHandler.onPlayerLogin(event);
         // Записываем факт входа игрока для системы скейла боссов
         if (event.getEntity() instanceof ServerPlayer player) {
             MinecraftServer server = player.getServer();
@@ -411,6 +423,7 @@ public class ModEvents {
         RiftCommand.register(event.getDispatcher());
         PortalCommand.register(event.getDispatcher());
         CastleCommand.register(event.getDispatcher());
+        MinesCommand.register(event.getDispatcher());
         SimEndCommand.register(event.getDispatcher());
         com.eternity.simulation.command.SimulationQuestCommand.register(event.getDispatcher());
         com.eternity.simulation.command.BalanceCommand.register(event.getDispatcher());
@@ -536,6 +549,24 @@ public class ModEvents {
             java.util.Set.of("threateningly_mobs", "block_factorys_bosses", "midnight_madness");
     private static final String MIDNIGHT_MADNESS_NAMESPACE = "midnight_madness";
 
+    // Контент измерений не должен естественно появляться в ванильных мирах до
+    // того, как эти главы будут открыты своей прогрессией. PositionCheck ловит
+    // только естественный спавн и не мешает снарядам, предметам и ручному призыву.
+    private static final java.util.Set<String> DIMENSION_CONTENT_NAMESPACES = java.util.Set.of(
+            "aether",
+            "blue_skies",
+            "deeperdarker",
+            "midnight",
+            "twilightforest",
+            "undergarden",
+            "voidscape"
+    );
+    private static final java.util.Set<ResourceLocation> VANILLA_DIMENSIONS = java.util.Set.of(
+            Level.OVERWORLD.location(),
+            Level.NETHER.location(),
+            Level.END.location()
+    );
+
     // ─── Born in Chaos: постоянно заблокированные мобы ───────────────────────
     // Навсегда убраны из Обычного мира (и всех измерений через onCheckSpawn):
     // рыба-проглот, миссионер, вожак гончих, кошмарный сталкер, похититель жизни,
@@ -598,6 +629,12 @@ public class ModEvents {
 
         // Полная блокировка целых пространств имён
         if (SUPPRESSED_MOD_SPAWNS.contains(key.getNamespace())) {
+            event.setResult(net.minecraftforge.eventbus.api.Event.Result.DENY);
+            return;
+        }
+        if (DIMENSION_CONTENT_NAMESPACES.contains(key.getNamespace())
+                && event.getLevel() instanceof ServerLevel sl
+                && VANILLA_DIMENSIONS.contains(sl.dimension().location())) {
             event.setResult(net.minecraftforge.eventbus.api.Event.Result.DENY);
             return;
         }
@@ -900,6 +937,31 @@ public class ModEvents {
         }
     }
 
+    // ─── Иммунитет к утоплению для мобов из разлома ──────────────────────────
+    // Мобы разлома (threateningly_mobs) — наземные, без нормального AI плавания;
+    // маршируя к дому игрока (RiftFollowGoal) они могут пересекать реки/озёра и
+    // тонуть по пути, толком не дойдя. Урон от утопления отменяем, запас
+    // воздуха в LivingEvent.LivingTickEvent ниже держим полным, чтобы для игрока
+    // это не читалось как "мобы умирают в воде без причины".
+
+    @SubscribeEvent
+    public static void onLivingHurt(LivingHurtEvent event) {
+        if (!event.getSource().is(net.minecraft.world.damagesource.DamageTypes.DROWN)) return;
+        if (event.getEntity().getTags().contains("rift_mob")) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRiftMobAirSupply(net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent event) {
+        net.minecraft.world.entity.LivingEntity entity = event.getEntity();
+        if (entity.level().isClientSide()) return;
+        if (!entity.getTags().contains("rift_mob")) return;
+        if (entity.getAirSupply() < entity.getMaxAirSupply()) {
+            entity.setAirSupply(entity.getMaxAirSupply());
+        }
+    }
+
     // ─── Дроп осколков из мобов разломов ─────────────────────────────────────
 
     /**
@@ -1130,19 +1192,23 @@ public class ModEvents {
 
         event.setCanceled(true);   // убираем весь стандартный дроп
 
+        // Overflow-мобы (наказание за незакрытый разлом) не дают пыли пространства —
+        // иначе игрок мог бы бесконечно фармить осколки с не закрытого разлома.
+        if (entity.getTags().contains("rift_no_drop")) return;
+
         if (!(entity.level() instanceof ServerLevel level)) return;
 
         // Определяем предмет по типу разлома
-        net.minecraft.world.item.Item shard;
+        net.minecraft.world.item.Item dust;
         boolean isElite = entity.getTags().contains("rift_type_elite");
         if (isElite) {
-            shard = ModItems.SPACE_SHARD_ELITE.get();
+            dust = ModItems.SPACE_DUST_ELITE.get();
         } else if (entity.getTags().contains("rift_type_purple")) {
-            shard = ModItems.SPACE_SHARD_PURPLE.get();
+            dust = ModItems.SPACE_DUST_PURPLE.get();
         } else if (entity.getTags().contains("rift_type_blue")) {
-            shard = ModItems.SPACE_SHARD_BLUE.get();
+            dust = ModItems.SPACE_DUST_BLUE.get();
         } else {
-            shard = ModItems.SPACE_SHARD_RED.get();
+            dust = ModItems.SPACE_DUST_RED.get();
         }
 
         // Определяем количество по HP
@@ -1162,17 +1228,25 @@ public class ModEvents {
 
         ItemEntity drop = new ItemEntity(level,
                 entity.getX(), entity.getY(), entity.getZ(),
-                new ItemStack(shard, count));
+                new ItemStack(dust, count));
         level.addFreshEntity(drop);
     }
 
-    // ─── Скейл мобов по времени после убийства дракона ──────────────────────
+    // ─── Скейл мобов по этапам прогрессии + времени после убийства дракона ──
     //
-    // Через 10 игровых дней после убийства дракона мобы получают:
-    //   +1/20 HP (5%) и +1/10 атаки (10%) за каждые 10 дней.
-    // Максимум 2× для обоих показателей.
-    // Не работает на TM, DivineRPG, боссов и entities из mob_scaling_exempt.
-    // Тег "sim_scaled" предотвращает повторное применение при перезагрузке чанка.
+    // finalStat = baseStat * stageMultiplier + dailyBonus  (см. balance.MobStage)
+    //   stageMultiplier — этап прогрессии (0..6, см. MobStage), сейчас реально
+    //     достижимы только 0/1/2 (обычный мир / дракон убит / TF пройден) —
+    //     триггеров для этапов 3-6 (Undergarden+Iceika, Blue Skies, Aether,
+    //     Deep&Darker) в проекте пока нет.
+    //   dailyBonus — небольшой посуточный бонус HP после убийства дракона,
+    //     прибавляется поверх этапного множителя, а не перемножается с ним:
+    //     +1 HP за каждые 10 дней, максимум +20 HP.
+    // Работает только на мобов в Overworld/Nether/End — в "достиженческих"
+    // измерениях (TF, Undergarden, Iceika, Blue Skies, Aether и т.д.) не
+    // применяется вообще. Не работает на TM, DivineRPG, боссов и entities
+    // из mob_scaling_exempt. Тег "sim_scaled" предотвращает повторное
+    // применение при перезагрузке чанка.
 
     private static final String MOB_SCALED_TAG = "sim_scaled";
     private static final java.util.Set<String> SCALING_EXCLUDED_NAMESPACES =
@@ -1181,6 +1255,56 @@ public class ModEvents {
             net.minecraft.tags.TagKey.create(
                     net.minecraft.core.registries.Registries.ENTITY_TYPE,
                     new ResourceLocation("simulation", "mob_scaling_exempt"));
+    private static final java.util.Set<ResourceLocation> SCALED_VANILLA_DIMENSIONS = java.util.Set.of(
+            net.minecraft.world.level.Level.OVERWORLD.location(),
+            net.minecraft.world.level.Level.NETHER.location(),
+            net.minecraft.world.level.Level.END.location());
+
+    // ─── Плоский скейл HP/урона для Twilight Forest (+ наш Final Castle) ─────
+    // См. com.eternity.simulation.balance.TwilightForestScale — независимая
+    // от MobStage шкала, та работает только в Overworld/Nether/End.
+    // HIGH-приоритет ОБЯЗАТЕЛЕН: тег scaled_bosses в этом же измерении ещё и
+    // домножается по числу игроков в onBossJoinLevel (NORMAL-приоритет) —
+    // наша фиксация базового HP/урона должна отработать ПЕРВОЙ, иначе порядок
+    // между двумя NORMAL-хендлерами не гарантирован и игрок-скейл может
+    // применяться не к тому числу (тот же баг класс, что был с Alex's Caves).
+
+    private static final String TF_SCALED_TAG = "tf_scaled";
+
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.HIGH)
+    public static void onTwilightForestScale(EntityJoinLevelEvent event) {
+        if (event.getLevel().isClientSide()) return;
+        if (!(event.getEntity() instanceof net.minecraft.world.entity.Mob mob)) return;
+        if (mob.getTags().contains(TF_SCALED_TAG)) return;
+        if (!(event.getLevel() instanceof ServerLevel sl)) return;
+        if (!new ResourceLocation("twilightforest", "twilight_forest").equals(sl.dimension().location())) return;
+
+        // Страж замка и мобы разлома уже масштабируются собственным кодом спавна —
+        // не трогаем их здесь второй раз.
+        var tags = mob.getTags();
+        if (tags.contains("tf_castle_guardian") || tags.contains("sealed_rift_boss")) return;
+
+        mob.addTag(TF_SCALED_TAG);
+
+        var maxHp = mob.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);
+        var atk   = mob.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+        boolean isBoss = mob.getType().is(SCALED_BOSSES_TAG);
+
+        if (maxHp != null) {
+            double baseHp = maxHp.getBaseValue();
+            double newHp = isBoss
+                    ? com.eternity.simulation.balance.TwilightForestScale.bossHp(baseHp)
+                    : baseHp * com.eternity.simulation.balance.TwilightForestScale.MOB_HP_MULT;
+            maxHp.setBaseValue(newHp);
+            mob.setHealth((float) newHp);
+        }
+        if (atk != null) {
+            double mult = isBoss
+                    ? com.eternity.simulation.balance.TwilightForestScale.BOSS_ATTACK_MULT
+                    : com.eternity.simulation.balance.TwilightForestScale.MOB_ATTACK_MULT;
+            atk.setBaseValue(atk.getBaseValue() * mult);
+        }
+    }
 
     @SubscribeEvent
     public static void onMobSpawnForScaling(EntityJoinLevelEvent event) {
@@ -1189,11 +1313,27 @@ public class ModEvents {
         if (mob.getTags().contains(MOB_SCALED_TAG)) return; // уже масштабирован
         if (!(event.getLevel() instanceof ServerLevel sl)) return;
 
+        // Только Overworld/Nether/End — в остальных измерениях скейл не действует.
+        if (!SCALED_VANILLA_DIMENSIONS.contains(sl.dimension().location())) return;
+
         SimulationSavedData data = SimulationSavedData.get(sl.getServer().overworld());
         if (!data.isDragonDefeated()) { mob.addTag(MOB_SCALED_TAG); return; }
 
-        long defeatedAt = data.getDragonDefeatedAt();
-        if (defeatedAt <= 0) { mob.addTag(MOB_SCALED_TAG); return; }
+        int stage = com.eternity.simulation.balance.MobStage.compute(sl.getServer());
+        double stageMult = com.eternity.simulation.balance.MobStage.multiplier(stage);
+
+        // Отладочный override (см. /simbalance difficulty setdays) — считает "прошедшие
+        // дни" напрямую, без привязки к dragonDefeatedAt/gameTime вообще.
+        double daysElapsed;
+        double override = data.getMobScaleDaysOverride();
+        if (override >= 0) {
+            daysElapsed = override;
+        } else {
+            long defeatedAt = data.getDragonDefeatedAt();
+            if (defeatedAt <= 0) { mob.addTag(MOB_SCALED_TAG); return; }
+            long elapsedTicks = sl.getServer().overworld().getGameTime() - defeatedAt;
+            daysElapsed = elapsedTicks / 24000.0;
+        }
 
         // Проверяем исключения по namespace
         var key = ForgeRegistries.ENTITY_TYPES.getKey(mob.getType());
@@ -1207,28 +1347,24 @@ public class ModEvents {
         // Исключаем боссов (у них свой скейл по игрокам)
         if (mob.getType().is(SCALED_BOSSES_TAG)) { mob.addTag(MOB_SCALED_TAG); return; }
 
-        // Считаем прожитые игровые дни с момента убийства дракона
-        long elapsedTicks = sl.getServer().overworld().getGameTime() - defeatedAt;
-        double daysElapsed = elapsedTicks / 24000.0;
-
-        // +5% HP за каждые 10 дней, cap 2×
-        double hpScale     = Math.min(2.0, 1.0 + daysElapsed * 0.005);
-        // +10% атаки за каждые 10 дней, cap 2×
-        double attackScale = Math.min(2.0, 1.0 + daysElapsed * 0.01);
+        // Небольшой абсолютный бонус HP: +1 за каждые 10 игровых дней, максимум +20.
+        // Он намеренно не умножается на этап прогрессии.
+        double hpDailyBonus    = Math.min(20.0, Math.floor(daysElapsed / 10.0));
+        double attackDailyFrac = Math.min(1.0, daysElapsed * 0.01);
 
         mob.addTag(MOB_SCALED_TAG);
 
-        if (hpScale > 1.001) {
-            var maxHp = mob.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);
-            if (maxHp != null) {
-                double newHp = maxHp.getBaseValue() * hpScale;
-                maxHp.setBaseValue(newHp);
-                mob.setHealth((float) newHp);
-            }
+        var maxHp = mob.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);
+        if (maxHp != null) {
+            double baseHp = maxHp.getBaseValue();
+            double newHp = baseHp * stageMult + hpDailyBonus;
+            maxHp.setBaseValue(newHp);
+            mob.setHealth((float) newHp);
         }
-        if (attackScale > 1.001) {
-            var atk = mob.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
-            if (atk != null) atk.setBaseValue(atk.getBaseValue() * attackScale);
+        var atk = mob.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+        if (atk != null) {
+            double baseAtk = atk.getBaseValue();
+            atk.setBaseValue(baseAtk * stageMult + baseAtk * attackDailyFrac);
         }
     }
 
@@ -1290,6 +1426,29 @@ public class ModEvents {
         new ResourceLocation("twilightforest", "twilight_forest")
     );
 
+    private static final long BLOCKED_PORTAL_ATTEMPT_GAP_TICKS = 40L;
+    private static final Map<UUID, BlockedPortalAttempt> BLOCKED_PORTAL_ATTEMPTS = new HashMap<>();
+
+    private record BlockedPortalAttempt(ResourceKey<Level> destination, long lastAttemptTick) {}
+
+    private static void sendBlockedPortalMessage(ServerPlayer player, ResourceKey<Level> destination,
+                                                 Component message) {
+        long now = player.serverLevel().getGameTime();
+        BlockedPortalAttempt previous = BLOCKED_PORTAL_ATTEMPTS.put(
+            player.getUUID(), new BlockedPortalAttempt(destination, now));
+
+        if (previous == null
+            || !previous.destination().equals(destination)
+            || now - previous.lastAttemptTick() > BLOCKED_PORTAL_ATTEMPT_GAP_TICKS) {
+            player.sendSystemMessage(message);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        BLOCKED_PORTAL_ATTEMPTS.remove(event.getEntity().getUUID());
+    }
+
     @SubscribeEvent
     public static void onEntityTravelToDimension(EntityTravelToDimensionEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
@@ -1303,7 +1462,7 @@ public class ModEvents {
         // ── Энд заблокирован пока не посещён Нижний мир ─────────────────────
         if (destination == Level.END && !data.hasEnteredNether()) {
             event.setCanceled(true);
-            player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+            sendBlockedPortalMessage(player, destination, Component.literal(
                 "§8Портал не реагирует. Что-то удерживает его закрытым."));
             return;
         }
@@ -1315,7 +1474,7 @@ public class ModEvents {
         if (!data.isDragonDefeated()) {
             // Дракон ещё жив — все модовые измерения закрыты
             event.setCanceled(true);
-            player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+            sendBlockedPortalMessage(player, destination, Component.literal(
                 "§8Путь закрыт. Сначала победи того, кто охраняет Край."));
             return;
         }
@@ -1326,7 +1485,7 @@ public class ModEvents {
         // Остальные измерения: WIP (если не разблокированы командой)
         if (!data.isPortalWipUnlocked()) {
             event.setCanceled(true);
-            player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+            sendBlockedPortalMessage(player, destination, Component.literal(
                 "§7[WIP] §8Этот путь ещё не открыт в текущей версии."));
         }
     }
@@ -1340,6 +1499,9 @@ public class ModEvents {
     private static int encounterTickCounter = 0;
     private static int fieldBoundaryTick    = 0;
     private static int questUiVisibilityTick = 0;
+    // BossPlayerScaleManager: позиции игроков каждые 100 тиков (5с), живых боссов — каждые 20 (1с)
+    private static int bossScalePositionTick = 0;
+    private static int bossScaleLiveTick     = 0;
 
     /**
      * Проверяет, не вышел ли кто-то за периметр силового поля.
@@ -1509,6 +1671,20 @@ public class ModEvents {
             if (visServer != null) tickQuestUiVisibility(visServer);
         }
 
+        // BossPlayerScaleManager: позиции игроков каждые 100 тиков (5с) — для
+        // 10-минутной памяти "кто был рядом до спавна босса".
+        if (++bossScalePositionTick >= 100) {
+            bossScalePositionTick = 0;
+            MinecraftServer posServer = ServerLifecycleHooks.getCurrentServer();
+            if (posServer != null) com.eternity.simulation.entity.BossPlayerScaleManager.samplePlayerPositions(posServer);
+        }
+        // BossPlayerScaleManager: живые боссы каждые 20 тиков (1с) — рост N во время боя.
+        if (++bossScaleLiveTick >= 20) {
+            bossScaleLiveTick = 0;
+            MinecraftServer liveServer = ServerLifecycleHooks.getCurrentServer();
+            if (liveServer != null) com.eternity.simulation.entity.BossPlayerScaleManager.tickTrackedBosses(liveServer);
+        }
+
         // Тикаем последовательность запечатывания (каждый тик, она сама отслеживает время)
         if (RiftSealingSequence.INSTANCE.needsTick()) {
             MinecraftServer sealServer = ServerLifecycleHooks.getCurrentServer();
@@ -1564,5 +1740,11 @@ public class ModEvents {
 
         level.getServer().execute(() ->
             com.eternity.simulation.end.EndIslandDecorator.enqueueGeneratedChunk(level, event.getChunk().getPos()));
+    }
+
+    // ─── Спавн Наблюдателя (по одному жителю на каждую деревню) ────────────────
+    @SubscribeEvent
+    public static void onVillageChunkLoad(ChunkEvent.Load event) {
+        ObserverSpawnHandler.onChunkLoad(event);
     }
 }

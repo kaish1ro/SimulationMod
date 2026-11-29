@@ -1,7 +1,7 @@
 {
   "name": "Вызыватель",
   "category": "simulation:other_threats",
-  "icon": "illagerinvasion:invoker_spawn_egg",
+  "icon": "simulation:heart_shard{CustomModelData:900001}",
   "sortnum": 0,
   "pages": [
     {

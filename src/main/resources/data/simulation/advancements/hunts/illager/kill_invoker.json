@@ -1,7 +1,8 @@
 {
   "display": {
     "icon": {
-      "item": "illagerinvasion:invoker_spawn_egg"
+      "item": "simulation:heart_shard",
+      "nbt": "{CustomModelData:900001}"
     },
     "title": {
       "text": "Голос из особняка"

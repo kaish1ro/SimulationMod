@@ -18,79 +18,274 @@
     "mineshaft_acacia": {
       "trigger": "yungsapi:structure_location",
       "conditions": {
-        "feature": "bettermineshafts:mineshaft_acacia"
+        "feature": "bettermineshafts:mineshaft_acacia",
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "position": {
+                  "y": {
+                    "max": 50.0
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     "mineshaft_desert": {
       "trigger": "yungsapi:structure_location",
       "conditions": {
-        "feature": "bettermineshafts:mineshaft_desert"
+        "feature": "bettermineshafts:mineshaft_desert",
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "position": {
+                  "y": {
+                    "max": 50.0
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     "mineshaft_dripstone": {
       "trigger": "yungsapi:structure_location",
       "conditions": {
-        "feature": "bettermineshafts:mineshaft_dripstone"
+        "feature": "bettermineshafts:mineshaft_dripstone",
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "position": {
+                  "y": {
+                    "max": 50.0
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     "mineshaft_ice": {
       "trigger": "yungsapi:structure_location",
       "conditions": {
-        "feature": "bettermineshafts:mineshaft_ice"
+        "feature": "bettermineshafts:mineshaft_ice",
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "position": {
+                  "y": {
+                    "max": 50.0
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     "mineshaft_jungle": {
       "trigger": "yungsapi:structure_location",
       "conditions": {
-        "feature": "bettermineshafts:mineshaft_jungle"
+        "feature": "bettermineshafts:mineshaft_jungle",
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "position": {
+                  "y": {
+                    "max": 50.0
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     "mineshaft_lush": {
       "trigger": "yungsapi:structure_location",
       "conditions": {
-        "feature": "bettermineshafts:mineshaft_lush"
+        "feature": "bettermineshafts:mineshaft_lush",
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "position": {
+                  "y": {
+                    "max": 50.0
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     "mineshaft_mesa": {
       "trigger": "yungsapi:structure_location",
       "conditions": {
-        "feature": "bettermineshafts:mineshaft_mesa"
+        "feature": "bettermineshafts:mineshaft_mesa",
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "position": {
+                  "y": {
+                    "max": 50.0
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     "mineshaft_mushroom": {
       "trigger": "yungsapi:structure_location",
       "conditions": {
-        "feature": "bettermineshafts:mineshaft_mushroom"
+        "feature": "bettermineshafts:mineshaft_mushroom",
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "position": {
+                  "y": {
+                    "max": 50.0
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     "mineshaft_oak": {
       "trigger": "yungsapi:structure_location",
       "conditions": {
-        "feature": "bettermineshafts:mineshaft_oak"
+        "feature": "bettermineshafts:mineshaft_oak",
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "position": {
+                  "y": {
+                    "max": 50.0
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     "mineshaft_overgrown": {
       "trigger": "yungsapi:structure_location",
       "conditions": {
-        "feature": "bettermineshafts:mineshaft_overgrown"
+        "feature": "bettermineshafts:mineshaft_overgrown",
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "position": {
+                  "y": {
+                    "max": 50.0
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     "mineshaft_red_desert": {
       "trigger": "yungsapi:structure_location",
       "conditions": {
-        "feature": "bettermineshafts:mineshaft_red_desert"
+        "feature": "bettermineshafts:mineshaft_red_desert",
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "position": {
+                  "y": {
+                    "max": 50.0
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     "mineshaft_spruce": {
       "trigger": "yungsapi:structure_location",
       "conditions": {
-        "feature": "bettermineshafts:mineshaft_spruce"
+        "feature": "bettermineshafts:mineshaft_spruce",
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "position": {
+                  "y": {
+                    "max": 50.0
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     "mineshaft_spruce_snowy": {
       "trigger": "yungsapi:structure_location",
       "conditions": {
-        "feature": "bettermineshafts:mineshaft_spruce_snowy"
+        "feature": "bettermineshafts:mineshaft_spruce_snowy",
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "position": {
+                  "y": {
+                    "max": 50.0
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     }
   },

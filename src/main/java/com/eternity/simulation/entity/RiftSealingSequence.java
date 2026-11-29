@@ -176,11 +176,13 @@ public class RiftSealingSequence {
                 }
             }
         } else {
-            // Босс погиб
+            // Босс погиб — разломы запечатаны насовсем (ритуал больше не запустить,
+            // RiftManager перестаёт спавнить новые разломы)
+            SimulationSavedData.get(level).setRiftsSealed(true);
             infernoBar.removeAllPlayers();
             infernoBar  = null;
             infernoUUID = null;
-            LOGGER.info("[RiftSealing] Inferno defeated, bossbar removed.");
+            LOGGER.info("[RiftSealing] Inferno defeated, rifts sealed, bossbar removed.");
         }
     }
 
@@ -293,7 +295,7 @@ public class RiftSealingSequence {
         if (entity instanceof LivingEntity living) {
             var maxHp = living.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);
             if (maxHp != null) {
-                double hp = 300.0 * scale;
+                double hp = 500.0 * scale;
                 maxHp.setBaseValue(hp);
                 living.setHealth((float) hp);
             }

@@ -1,27 +1,26 @@
 {
   "item.simulation.simulation_shard": "Simulation Shard",
   "item.simulation.heart_shard": "Heart Shard",
-  "item.simulation.invoker_face_icon": "Invoker's Mark",
 
   "item.simulation.space_shard_red":    "Space Shard (Red)",
   "item.simulation.space_shard_purple": "Space Shard (Purple)",
   "item.simulation.space_shard_blue":   "Space Shard (Blue)",
-  "item.simulation.space_shard_elite":  "Space Shard (Orange)",
+  "item.simulation.space_shard_elite":  "Space Shard (Elite)",
 
   "item.simulation.space_dust_red":    "Space Dust (Red)",
   "item.simulation.space_dust_blue":   "Space Dust (Blue)",
   "item.simulation.space_dust_purple": "Space Dust (Purple)",
-  "item.simulation.space_dust_orange": "Space Dust (Orange)",
+  "item.simulation.space_dust_elite":  "Space Dust (Elite)",
 
   "item.simulation.space_crystal_red":    "Space Crystal (Red)",
   "item.simulation.space_crystal_blue":   "Space Crystal (Blue)",
   "item.simulation.space_crystal_purple": "Space Crystal (Purple)",
-  "item.simulation.space_crystal_orange": "Space Crystal (Orange)",
+  "item.simulation.space_crystal_elite":  "Space Crystal (Elite)",
 
   "item.simulation.space_cluster_red":    "Space Cluster (Red)",
   "item.simulation.space_cluster_blue":   "Space Cluster (Blue)",
   "item.simulation.space_cluster_purple": "Space Cluster (Purple)",
-  "item.simulation.space_cluster_orange": "Space Cluster (Orange)",
+  "item.simulation.space_cluster_elite":  "Space Cluster (Elite)",
 
   "item.simulation.space_crystal_large": "Large Space Crystal",
   "item.simulation.space_fragment":      "Space Fragment",
@@ -45,6 +44,7 @@
   "block.simulation.double_compressed_cobblestone": "Double Compressed Cobblestone",
   "block.simulation.triple_compressed_cobblestone": "Triple Compressed Cobblestone",
   "block.simulation.quadro_compressed_cobblestone": "Quadruple Compressed Cobblestone",
+  "block.simulation.layer_barrier": "Layer Boundary",
   "block.simulation.solid_ice": "Solid Ice",
   "block.simulation.superhot_lava_cauldron": "Superhot Lava Cauldron",
   "item.simulation.superhot_lava_bucket": "Bucket of Superhot Lava",
@@ -66,6 +66,7 @@
   "item.simulation.lich_map_fragment_4": "Lich's Lair Map Fragment",
   "item.simulation.lich_map": "Map of the Lich's Lair",
   "entity.minecraft.villager.simulation.strange_herbalist": "Strange Herbalist",
+  "entity.simulation.mines_blacksmith": "Blacksmith of the Mines",
   "key.categories.simulation": "Simulation",
   "key.simulation.open_quests": "Open Quest Journal"
 }

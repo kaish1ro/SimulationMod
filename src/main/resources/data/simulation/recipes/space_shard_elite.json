@@ -1,0 +1,6 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": ["DDD", "DDD", "DDD"],
+  "key": { "D": { "item": "simulation:space_dust_elite" } },
+  "result": { "item": "simulation:space_shard_elite", "count": 1 }
+}

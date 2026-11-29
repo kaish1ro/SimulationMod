@@ -1,0 +1,15 @@
+{
+  "structures": [
+    {
+      "structure": "repurposed_structures:stronghold_nether",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "repurposed_structures:advanced_random_spread",
+    "salt": 319889469,
+    "spacing": 338,
+    "separation": 150,
+    "min_distance_from_world_origin": 2817
+  }
+}

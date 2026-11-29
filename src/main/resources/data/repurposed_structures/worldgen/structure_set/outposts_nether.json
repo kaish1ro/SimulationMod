@@ -1,0 +1,22 @@
+{
+  "structures": [
+    {
+      "structure": "repurposed_structures:outpost_nether_brick",
+      "weight": 1
+    },
+    {
+      "structure": "repurposed_structures:outpost_warped",
+      "weight": 100
+    },
+    {
+      "structure": "repurposed_structures:outpost_crimson",
+      "weight": 100
+    }
+  ],
+  "placement": {
+    "type": "repurposed_structures:advanced_random_spread",
+    "salt": 1104219583,
+    "spacing": 162,
+    "separation": 62
+  }
+}

@@ -1,59 +1,48 @@
 {
   "item.simulation.simulation_shard": "Осколок симуляции",
   "item.simulation.heart_shard": "Осколок сердца",
-  "item.simulation.invoker_face_icon": "Метка Вызывателя",
-
-  "item.simulation.space_shard_red":    "Осколок пространства (красный)",
+  "item.simulation.space_shard_red": "Осколок пространства (красный)",
   "item.simulation.space_shard_purple": "Осколок пространства (фиолетовый)",
-  "item.simulation.space_shard_blue":   "Осколок пространства (синий)",
-  "item.simulation.space_shard_elite":  "Осколок пространства (оранжевый)",
-
-  "item.simulation.space_dust_red":    "Пыль пространства (красная)",
-  "item.simulation.space_dust_blue":   "Пыль пространства (синяя)",
+  "item.simulation.space_shard_blue": "Осколок пространства (синий)",
+  "item.simulation.space_shard_elite": "Осколок пространства (элитный)",
+  "item.simulation.space_dust_red": "Пыль пространства (красная)",
+  "item.simulation.space_dust_blue": "Пыль пространства (синяя)",
   "item.simulation.space_dust_purple": "Пыль пространства (фиолетовая)",
-  "item.simulation.space_dust_orange": "Пыль пространства (оранжевая)",
-
-  "item.simulation.space_crystal_red":    "Кристалл пространства (красный)",
-  "item.simulation.space_crystal_blue":   "Кристалл пространства (синий)",
+  "item.simulation.space_dust_elite": "Пыль пространства (элитная)",
+  "item.simulation.space_crystal_red": "Кристалл пространства (красный)",
+  "item.simulation.space_crystal_blue": "Кристалл пространства (синий)",
   "item.simulation.space_crystal_purple": "Кристалл пространства (фиолетовый)",
-  "item.simulation.space_crystal_orange": "Кристалл пространства (оранжевый)",
-
-  "item.simulation.space_cluster_red":    "Кластер пространства (красный)",
-  "item.simulation.space_cluster_blue":   "Кластер пространства (синий)",
+  "item.simulation.space_crystal_elite": "Кристалл пространства (элитный)",
+  "item.simulation.space_cluster_red": "Кластер пространства (красный)",
+  "item.simulation.space_cluster_blue": "Кластер пространства (синий)",
   "item.simulation.space_cluster_purple": "Кластер пространства (фиолетовый)",
-  "item.simulation.space_cluster_orange": "Кластер пространства (оранжевый)",
-
+  "item.simulation.space_cluster_elite": "Кластер пространства (элитный)",
   "item.simulation.space_crystal_large": "Большой кристалл пространства",
-  "item.simulation.space_fragment":      "Фрагмент пространства",
-
+  "item.simulation.space_fragment": "Фрагмент пространства",
   "item.simulation.awakened_eternal_crystal": "Пробуждённый вечный кристалл",
-
   "item.simulation.blueprint_group1": "Странная схема",
   "item.simulation.blueprint_group2": "Схема: Группа II",
   "item.simulation.blueprint_group3": "Схема: Группа III",
-
   "block.simulation.castle_key_door": "Дверь замка",
-  "item.simulation.castle_key":      "Ключ от двери замка",
+  "item.simulation.castle_key": "Ключ от двери замка",
   "item.simulation.dimensional_upgrade_smithing_template": "Пространственное улучшение",
   "upgrade.simulation.dimensional_upgrade": "Пространственное улучшение",
   "item.simulation.smithing_template.dimensional_upgrade.applies_to": "Незеритовая кирка",
   "item.simulation.smithing_template.dimensional_upgrade.ingredients": "Глаз червя",
   "item.simulation.smithing_template.dimensional_upgrade.base_slot_description": "Положите незеритовую кирку",
   "item.simulation.smithing_template.dimensional_upgrade.additions_slot_description": "Положите глаз червя",
-
   "block.simulation.technical_workbench": "Технический верстак",
   "block.simulation.double_compressed_cobblestone": "Двойной спрессованный булыжник",
   "block.simulation.triple_compressed_cobblestone": "Тройной спрессованный булыжник",
   "block.simulation.quadro_compressed_cobblestone": "Четверной спрессованный булыжник",
+  "block.simulation.layer_barrier": "Граница слоя",
   "block.simulation.solid_ice": "Крепкий лёд",
   "block.simulation.superhot_lava_cauldron": "Котёл со сверхгорячей лавой",
   "item.simulation.superhot_lava_bucket": "Ведро сверхгорячей лавы",
   "container.simulation.workbench": "Технический верстак",
   "container.simulation.blueprint_slot": "Схема",
   "itemGroup.simulation.simulation_tab": "Симуляция",
-
   "death.attack.simulation.divine_punishment": "%1$s был покаран свыше",
-
   "block.simulation.herbalists_table": "Стол травника",
   "item.simulation.void_blossom_map_fragment_1": "Фрагмент карты Цветка пустоты",
   "item.simulation.void_blossom_map_fragment_2": "Фрагмент карты Цветка пустоты",
@@ -66,6 +55,8 @@
   "item.simulation.lich_map_fragment_4": "Фрагмент карты логова Лича",
   "item.simulation.lich_map": "Карта логова Лича",
   "entity.minecraft.villager.simulation.strange_herbalist": "Странный травник",
+  "entity.simulation.mines_blacksmith": "Кузнец из Шахт",
   "key.categories.simulation": "Симуляция",
-  "key.simulation.open_quests": "Открыть журнал заданий"
+  "key.simulation.open_quests": "Открыть журнал заданий",
+  "entity.simulation.plot_guide": "Житель лесной деревни"
 }

@@ -34,6 +34,23 @@ public class OllamaClient {
     // ── Публичное API ─────────────────────────────────────────────────────────
 
     /**
+     * Последний известный статус доступности Ollama. Обновляется асинхронно
+     * ({@link #refreshAvailabilityAsync()}), читается синхронно из главного
+     * потока — например, чтобы решить, открывать LLM-диалог или fallback-сценарий.
+     * По умолчанию false: пока ни одна проверка не прошла, считаем недоступной.
+     */
+    private static volatile boolean lastKnownAvailable = false;
+
+    public static boolean lastKnownAvailable() {
+        return lastKnownAvailable;
+    }
+
+    /** Фоновая проверка доступности; результат кладётся в {@link #lastKnownAvailable}. */
+    public CompletableFuture<Void> refreshAvailabilityAsync() {
+        return CompletableFuture.runAsync(() -> lastKnownAvailable = isAvailable());
+    }
+
+    /**
      * Проверяет доступность Ollama (GET /api/tags).
      * Вызывать из фонового потока.
      */

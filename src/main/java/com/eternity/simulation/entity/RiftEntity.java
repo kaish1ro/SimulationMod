@@ -1,5 +1,6 @@
 package com.eternity.simulation.entity;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
@@ -8,7 +9,10 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
@@ -151,15 +155,48 @@ public class RiftEntity extends Entity {
 
     private static final int SPAWN_COOLDOWN_MIN = 400;   // 20 секунд
     private static final int SPAWN_COOLDOWN_MAX = 480;   // 24 секунды
+    // Элитный разлом спавнит волны заметно реже (по просьбе — «слишком часто»).
+    private static final int ELITE_SPAWN_COOLDOWN_MIN = 800;   // 40 секунд
+    private static final int ELITE_SPAWN_COOLDOWN_MAX = 960;   // 48 секунд
     private static final int BATCH_MIN          = 3;
     private static final int BATCH_MAX          = 6;
+    private static final double ELITE_MOB_HP_CAP = 120.0;
+
+    /** Волны 1..FOLLOW_WAVES маршируют к дому игрока; дальнейшие — тетеринг у разлома. */
+    private static final int FOLLOW_WAVES = 3;
+    /** Через столько тиков после активации разлома начинаются overflow-волны (1 игровой день). */
+    private static final long OVERFLOW_DELAY_TICKS = 24_000L;
+    /** Волны 4+ спавнятся только когда игрок в этом радиусе от разлома. */
+    private static final double PROXIMITY_SPAWN_RANGE = 64.0;
+    /** Тетеринг мобов волн 4+ вокруг разлома. */
+    private static final double TETHER_RADIUS = 24.0;
+    private static final double TETHER_HEIGHT = 16.0;
+    /** Бюджетный моб, ушедший дальше этого от разлома, больше не мешает закрытию (стал «прорвавшимся»). */
+    private static final double LEAVE_RADIUS = 40.0;
+    private static final double FOLLOW_SPEED = 1.1;
+    private static final double TETHER_SPEED = 1.0;
+
+    /** Чанк-тикет, удерживающий загрузку под марширующими мобами и под самим активным разломом. */
+    public static final TicketType<ChunkPos> RIFT_FOLLOW_TICKET =
+            TicketType.create("simulation_rift_follow",
+                    java.util.Comparator.comparingLong(ChunkPos::toLong), 200);
+
+    private enum WaveKind { FOLLOW_BUDGET, TETHER_BUDGET, OVERFLOW }
 
     // ── Серверное состояние ───────────────────────────────────────────────────
 
+    /** Живые бюджетные мобы у разлома — блокируют закрытие. */
     private final Set<UUID> activeMobs   = new HashSet<>();
-    private int totalSpawned  = 0;
-    private int spawnCooldown = SPAWN_COOLDOWN_MIN;
-    private int closingTicks  = 0;
+    /** Overflow-мобы (наказание) — закрытию не мешают, при закрытии удаляются. */
+    private final Set<UUID> overflowMobs = new HashSet<>();
+    /** Марширующие мобы, под которыми держим чанки, пока они в пути. */
+    private final Set<UUID> followMobs   = new HashSet<>();
+    private int  totalSpawned    = 0;
+    private int  waveCount       = 0;
+    private long activatedAt     = 0L;
+    private int  spawnCooldown   = SPAWN_COOLDOWN_MIN;
+    private int  overflowCooldown = 0;
+    private int  closingTicks    = 0;
 
     // ── Конструктор ───────────────────────────────────────────────────────────
 
@@ -227,16 +264,41 @@ public class RiftEntity extends Entity {
             }
 
             case ACTIVE -> {
-                activeMobs.removeIf(uuid -> {
-                    Entity e = sl.getEntity(uuid);
-                    return e == null || !e.isAlive();
-                });
+                // Держим сам разлом прогруженным, пока он активен — тогда он тикает даже
+                // если игрок ушёл (волны 1-3 и overflow продолжают идти к базе), и
+                // RiftManager по getEntity не считает его пропавшим и не плодит второй.
+                keepRiftLoaded(sl);
+
+                if (activatedAt <= 0) activatedAt = sl.getGameTime();
+
+                maintainMobs(sl);
 
                 int totalMobs = getRiftType().totalMobs;
+
+                // ── Бюджетные волны ──────────────────────────────────────────────
                 if (totalSpawned < totalMobs && --spawnCooldown <= 0) {
-                    spawnBatch(sl);
-                    spawnCooldown = SPAWN_COOLDOWN_MIN
-                            + sl.random.nextInt(SPAWN_COOLDOWN_MAX - SPAWN_COOLDOWN_MIN);
+                    if (waveCount < FOLLOW_WAVES) {
+                        // Волны 1-3: маршируют к дому игрока, спавнятся независимо от него.
+                        spawnWave(sl, WaveKind.FOLLOW_BUDGET);
+                        waveCount++;
+                        spawnCooldown = nextCooldown(sl.random);
+                    } else if (nearestActivePlayerWithin(sl, PROXIMITY_SPAWN_RANGE) != null) {
+                        // Волны 4+: только когда игрок реально рядом с разломом,
+                        // чтобы он не наткнулся на заранее наспавненную ораву.
+                        spawnWave(sl, WaveKind.TETHER_BUDGET);
+                        waveCount++;
+                        spawnCooldown = nextCooldown(sl.random);
+                    } else {
+                        spawnCooldown = 20; // игрока рядом нет — ждём, перепроверяем раз в секунду
+                    }
+                }
+
+                // ── Overflow-волны (наказание за незакрытый за сутки разлом) ──────
+                if (sl.getGameTime() - activatedAt >= OVERFLOW_DELAY_TICKS) {
+                    if (--overflowCooldown <= 0) {
+                        spawnWave(sl, WaveKind.OVERFLOW);
+                        overflowCooldown = nextCooldown(sl.random);
+                    }
                 }
 
                 // Фоновые звуки пока разлом открыт (напрямую игрокам — без затухания)
@@ -249,14 +311,18 @@ public class RiftEntity extends Entity {
                             net.minecraft.sounds.SoundSource.AMBIENT, 0.3f, 0.8f);
                 }
 
+                // Закрытие: бюджет исчерпан И у разлома не осталось живых бюджетных мобов.
+                // Overflow-мобы и ушедшие к базе маршевые мобы закрытию не мешают.
                 if (totalSpawned >= totalMobs && activeMobs.isEmpty()) {
+                    discardOverflowMobs(sl);
                     setState(State.CLOSING);
                     playClosingSounds(sl);
-                    LOGGER.info("[RiftEntity][{}] All mobs slain, closing", getRiftType());
+                    LOGGER.info("[RiftEntity][{}] Budget cleared, closing", getRiftType());
                 }
             }
 
             case CLOSING -> {
+                if (closingTicks == 0) discardOverflowMobs(sl);
                 float progress = Math.min(1f, ++closingTicks / (float) CLOSING_DURATION);
                 entityData.set(DATA_CLOSING_PROGRESS, progress);
                 if (progress >= 1f) {
@@ -308,19 +374,118 @@ public class RiftEntity extends Entity {
                 net.minecraft.sounds.SoundSource.AMBIENT, 0.3f, 0.5f);
     }
 
+    // ── Поддержка мобов + чанков ──────────────────────────────────────────────
+
+    /** Держит чанк под самим разломом прогруженным (и тикающим), пока он активен. */
+    private void keepRiftLoaded(ServerLevel sl) {
+        ChunkPos cp = new ChunkPos(blockPosition());
+        sl.getChunkSource().addRegionTicket(RIFT_FOLLOW_TICKET, cp, 2, cp);
+    }
+
+    /**
+     * Раз в тик: обслуживает наборы мобов — чистит бюджетные (мёртвые/ушедшие
+     * дальше LEAVE_RADIUS больше не мешают закрытию), overflow (только мёртвых),
+     * держит чанки под марширующими и капает HP элитных.
+     */
+    private void maintainMobs(ServerLevel sl) {
+        boolean elite = getRiftType() == RiftType.ELITE;
+        double leaveSq = LEAVE_RADIUS * LEAVE_RADIUS;
+
+        activeMobs.removeIf(u -> {
+            Entity e = sl.getEntity(u);
+            if (e == null || !e.isAlive()) return true;
+            double dx = e.getX() - getX(), dz = e.getZ() - getZ();
+            if (dx * dx + dz * dz > leaveSq) return true;   // прорвался к базе — больше не считаем
+            if (elite) capEliteHp(e);
+            return false;
+        });
+
+        overflowMobs.removeIf(u -> {
+            Entity e = sl.getEntity(u);
+            if (e == null || !e.isAlive()) return true;
+            if (elite) capEliteHp(e);
+            return false;
+        });
+
+        followMobs.removeIf(u -> {
+            Entity e = sl.getEntity(u);
+            if (e == null || !e.isAlive()) return true;                              // умер/дошёл и выгрузился
+            if (!e.getPersistentData().getBoolean("rift_traveling")) return true;    // дошёл до базы
+            ChunkPos cp = new ChunkPos(e.blockPosition());
+            sl.getChunkSource().addRegionTicket(RIFT_FOLLOW_TICKET, cp, 2, cp);
+            return false;
+        });
+    }
+
+    private void capEliteHp(Entity e) {
+        if (!(e instanceof Mob mob)) return;
+        var maxHpAttr = mob.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);
+        if (maxHpAttr != null && maxHpAttr.getBaseValue() > ELITE_MOB_HP_CAP) {
+            maxHpAttr.setBaseValue(ELITE_MOB_HP_CAP);
+            if (mob.getHealth() > ELITE_MOB_HP_CAP) mob.setHealth((float) ELITE_MOB_HP_CAP);
+        }
+    }
+
+    private void discardOverflowMobs(ServerLevel sl) {
+        for (UUID u : overflowMobs) {
+            Entity e = sl.getEntity(u);
+            if (e != null && e.isAlive()) e.discard();
+        }
+        overflowMobs.clear();
+    }
+
+    private int nextCooldown(RandomSource r) {
+        if (getRiftType() == RiftType.ELITE) {
+            return ELITE_SPAWN_COOLDOWN_MIN + r.nextInt(ELITE_SPAWN_COOLDOWN_MAX - ELITE_SPAWN_COOLDOWN_MIN);
+        }
+        return SPAWN_COOLDOWN_MIN + r.nextInt(SPAWN_COOLDOWN_MAX - SPAWN_COOLDOWN_MIN);
+    }
+
+    @Nullable
+    private ServerPlayer nearestActivePlayerWithin(ServerLevel sl, double range) {
+        ServerPlayer best = null;
+        double bestSq = range * range;
+        for (ServerPlayer p : sl.players()) {
+            if (p.isSpectator() || !p.isAlive()) continue;
+            double d = p.distanceToSqr(this);
+            if (d <= bestSq) { bestSq = d; best = p; }
+        }
+        return best;
+    }
+
     // ── Спавн волны ───────────────────────────────────────────────────────────
 
-    private void spawnBatch(ServerLevel level) {
+    private void spawnWave(ServerLevel level, WaveKind kind) {
         int base    = BATCH_MIN + level.random.nextInt(BATCH_MAX - BATCH_MIN + 1);
         int players = Math.max(1, level.players().size());
         // Умножаем на 1.5 за каждого игрока: 1→base, 2→base×1.5, 3→base×2.25 …
         int count   = (int)(base * Math.pow(1.5, players - 1));
-        count = Math.min(count, getRiftType().totalMobs - totalSpawned);
+        if (kind != WaveKind.OVERFLOW) {
+            count = Math.min(count, getRiftType().totalMobs - totalSpawned);
+        }
+        if (count <= 0) return;
 
         double yawRad = Math.toRadians(getFixedYaw());
         double dirX   = Math.cos(yawRad);
         double dirZ   = Math.sin(yawRad);
         float  halfLen = getLength() / 2f;
+
+        boolean follow = (kind == WaveKind.FOLLOW_BUDGET || kind == WaveKind.OVERFLOW);
+        boolean elite  = getRiftType() == RiftType.ELITE;
+
+        // Цель следования: точка возрождения (дом) ближайшего игрока; если у него
+        // дефолтный worldspawn / спавн в другом измерении — fixedTarget == null,
+        // и RiftFollowGoal ведёт моба к ближайшему игроку вживую.
+        BlockPos fixedTarget = null;
+        if (follow) {
+            ServerPlayer p = nearestActivePlayerWithin(level, Double.MAX_VALUE);
+            if (p != null) {
+                BlockPos respawn = p.getRespawnPosition();
+                if (respawn != null && p.getRespawnDimension() == level.dimension()) {
+                    fixedTarget = respawn;
+                }
+            }
+        }
 
         String[] pool = getRiftType().mobPool;
 
@@ -343,14 +508,54 @@ public class RiftEntity extends Entity {
             // Запрещаем деспавн — моб обязан быть убит игроком, не исчезнуть сам
             mob.setPersistenceRequired();
 
+            // Мобы разлома (threateningly_mobs) — наземные, без AI плавания. По
+            // умолчанию навигация либо избегает воду (застревают на берегу, путь
+            // "не находится"), либо всё равно лезет в неё и тонет на полпути.
+            // Снимаем штраф на WATER/WATER_BORDER (ходьба по воде = как по суше)
+            // и включаем плавучесть — от утопления защищены отдельно, см.
+            // ModEvents.onLivingHurt/onRiftMobAirSupply.
+            mob.getNavigation().setCanFloat(true);
+            mob.setPathfindingMalus(net.minecraft.world.level.pathfinder.BlockPathTypes.WATER, 0.0F);
+            mob.setPathfindingMalus(net.minecraft.world.level.pathfinder.BlockPathTypes.WATER_BORDER, 0.0F);
+
+            // Элитный разлом чуть ослаблен по прямому запросу — HP мобов капается на 120
+            // (skeleton_predator и так 100 базово, это защитный потолок на будущее/finalizeSpawn-бонусы).
+            if (elite) {
+                var maxHpAttr = mob.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);
+                if (maxHpAttr != null && maxHpAttr.getBaseValue() > ELITE_MOB_HP_CAP) {
+                    maxHpAttr.setBaseValue(ELITE_MOB_HP_CAP);
+                    mob.setHealth((float) ELITE_MOB_HP_CAP);
+                }
+            }
+
+            // ИИ-цель
+            if (follow) {
+                // Флаг ставим сразу — иначе maintainMobs на первом же тике примет
+                // моба за «дошедшего» (цель ещё не запустилась) и снимет чанк-загрузку.
+                mob.getPersistentData().putBoolean("rift_traveling", true);
+                mob.goalSelector.addGoal(1, new RiftFollowGoal(mob, fixedTarget, FOLLOW_SPEED));
+            } else {
+                mob.goalSelector.addGoal(1, new RiftTetherGoal(
+                        mob, blockPosition(), TETHER_RADIUS, TETHER_HEIGHT, TETHER_SPEED));
+            }
+            if (kind == WaveKind.OVERFLOW) {
+                mob.addTag("rift_no_drop");   // overflow не даёт пыли пространства
+            }
+
             if (level.addFreshEntity(mob)) {
-                activeMobs.add(mob.getUUID());
-                totalSpawned++;
+                UUID id = mob.getUUID();
+                if (kind == WaveKind.OVERFLOW) {
+                    overflowMobs.add(id);
+                } else {
+                    activeMobs.add(id);
+                    totalSpawned++;
+                }
+                if (follow) followMobs.add(id);
             }
         }
 
-        LOGGER.debug("[RiftEntity][{}] Batch done, total {}/{}",
-                getRiftType(), totalSpawned, getRiftType().totalMobs);
+        LOGGER.debug("[RiftEntity][{}] Wave {} ({}), budget {}/{}",
+                getRiftType(), waveCount, kind, totalSpawned, getRiftType().totalMobs);
     }
 
     @Nullable
@@ -415,14 +620,24 @@ public class RiftEntity extends Entity {
         entityData.set(DATA_FIXED_YAW,        tag.getFloat("fixedYaw"));
         entityData.set(DATA_CLOSING_PROGRESS, tag.getFloat("closingProgress"));
         entityData.set(DATA_TYPE,             tag.getByte("riftType"));
-        totalSpawned  = tag.getInt("totalSpawned");
-        spawnCooldown = tag.getInt("spawnCooldown");
-        closingTicks  = tag.getInt("closingTicks");
+        totalSpawned    = tag.getInt("totalSpawned");
+        spawnCooldown   = tag.getInt("spawnCooldown");
+        closingTicks    = tag.getInt("closingTicks");
+        waveCount       = tag.getInt("waveCount");
+        activatedAt     = tag.getLong("activatedAt");
+        overflowCooldown = tag.getInt("overflowCooldown");
 
         activeMobs.clear();
         ListTag list = tag.getList("activeMobs", 8);
         for (int i = 0; i < list.size(); i++) {
             try { activeMobs.add(UUID.fromString(list.getString(i))); }
+            catch (IllegalArgumentException ignored) {}
+        }
+
+        overflowMobs.clear();
+        ListTag over = tag.getList("overflowMobs", 8);
+        for (int i = 0; i < over.size(); i++) {
+            try { overflowMobs.add(UUID.fromString(over.getString(i))); }
             catch (IllegalArgumentException ignored) {}
         }
     }
@@ -436,10 +651,17 @@ public class RiftEntity extends Entity {
         tag.putInt("totalSpawned",      totalSpawned);
         tag.putInt("spawnCooldown",     spawnCooldown);
         tag.putInt("closingTicks",      closingTicks);
+        tag.putInt("waveCount",         waveCount);
+        tag.putLong("activatedAt",      activatedAt);
+        tag.putInt("overflowCooldown",  overflowCooldown);
 
         ListTag list = new ListTag();
         for (UUID uuid : activeMobs) list.add(StringTag.valueOf(uuid.toString()));
         tag.put("activeMobs", list);
+
+        ListTag over = new ListTag();
+        for (UUID uuid : overflowMobs) over.add(StringTag.valueOf(uuid.toString()));
+        tag.put("overflowMobs", over);
     }
 
     // ── Разное ────────────────────────────────────────────────────────────────

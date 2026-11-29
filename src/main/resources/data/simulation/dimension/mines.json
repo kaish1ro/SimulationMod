@@ -1,0 +1,11 @@
+{
+  "type": "simulation:mines",
+  "generator": {
+    "type": "minecraft:noise",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "simulation:mines"
+    },
+    "settings": "simulation:mines"
+  }
+}

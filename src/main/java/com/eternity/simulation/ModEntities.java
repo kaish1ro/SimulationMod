@@ -2,6 +2,7 @@ package com.eternity.simulation;
 
 import com.eternity.simulation.entity.ObserverEntity;
 import com.eternity.simulation.entity.RiftEntity;
+import com.eternity.simulation.entity.MinesBlacksmithEntity;
 import com.eternity.simulation.entity.SimulationNPC;
 import com.eternity.simulation.entity.WandererEntity;
 import net.minecraft.world.entity.EntityType;
@@ -22,6 +23,12 @@ public class ModEntities {
                             .clientTrackingRange(10)
                             .build("simulation_npc"));
 
+    public static final RegistryObject<EntityType<com.eternity.simulation.village.PlotGuideEntity>> PLOT_GUIDE =
+            ENTITY_TYPES.register("plot_guide", () ->
+                    EntityType.Builder.<com.eternity.simulation.village.PlotGuideEntity>of(
+                            com.eternity.simulation.village.PlotGuideEntity::new, MobCategory.MISC)
+                            .sized(0.6f, 1.95f).clientTrackingRange(16).build("plot_guide"));
+
     /** Наблюдатель — сквозной AI NPC сборки. */
     public static final RegistryObject<EntityType<ObserverEntity>> OBSERVER =
             ENTITY_TYPES.register("observer", () ->
@@ -37,6 +44,15 @@ public class ModEntities {
                             .sized(0.6f, 1.95f)
                             .clientTrackingRange(16)
                             .build("wanderer"));
+
+    /** Кузнец из Шахт — уникальный сюжетный NPC первого слоя. */
+    public static final RegistryObject<EntityType<MinesBlacksmithEntity>> MINES_BLACKSMITH =
+            ENTITY_TYPES.register("mines_blacksmith", () ->
+                    EntityType.Builder.<MinesBlacksmithEntity>of(MinesBlacksmithEntity::new, MobCategory.MISC)
+                            .sized(0.85f, 2.1f)
+                            .clientTrackingRange(16)
+                            .updateInterval(3)
+                            .build("mines_blacksmith"));
 
     /**
      * Разлом — огромная трещина в небе.

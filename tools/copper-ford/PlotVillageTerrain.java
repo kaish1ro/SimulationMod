@@ -616,6 +616,7 @@ final class PlotVillageTerrain {
         final java.util.Set<ChunkPos> tickets = new java.util.HashSet<>();
         boolean finishing;
         int cleanedChunks;
+        HarmonicVerge harmonic;
         PlotVillageCleanup cleanup;
         int terrainPass;
         int terrainChunk;
@@ -737,10 +738,17 @@ final class PlotVillageTerrain {
             work = new SiteWork(origin, adaptive, data.searchVersion >= GRADED_FOUNDATION_VERSION);
             ACTIVE_SITES.put(level, work);
             if (adaptive && data.checkedChunks < site.count()) data.checkedChunks = 0;
+            if (naturalSlope && data.checkedChunks <= site.count() && data.placedChunks == 0
+                    && !Boolean.getBoolean("simulation.copperFord.classicVerge")) {
+                int padding = ADAPTIVE_COLLAR + 2;
+                work.harmonic = new HarmonicVerge(origin.m_123341_() - padding, origin.m_123343_() - padding,
+                        WIDTH + 2 * padding, LENGTH + 2 * padding);
+            }
         }
         ChunkArea edits = ChunkArea.around(origin, editCollar(data));
         boolean checking = data.checkedChunks < site.count();
         boolean clearing = !checking && data.checkedChunks < site.count() + edits.count();
+        if (!checking && !clearing && work.harmonic != null && !work.harmonic.ready()) return;
         ChunkArea area = checking ? site : edits;
         int start = checking ? data.checkedChunks : clearing ? data.checkedChunks - site.count() : data.placedChunks;
         int end = Math.min(area.count(), start + (adaptive && checking ? 4 : PIPELINE_SIZE));
@@ -1226,6 +1234,9 @@ final class PlotVillageTerrain {
                     irregular = 0;
                 }
                 boolean fixedRoad = path || authored >= 0 && roadShoulder(localX, localZ, authored);
+                boolean harmonicColumn = mountain != null && mountain.harmonic != null
+                        && authored < 0 && distance < reach && !nearVergeWell(wells, x, z);
+                final int vanillaTarget = edgeY;
                 if (adaptive && !fixedRoad) {
                     int platform = platformRamp(platforms, x, z, ground, Integer.MIN_VALUE);
                     int fenceHeight = (int) Math.round(origin.m_123342_() + smoothEdge);
@@ -1239,6 +1250,18 @@ final class PlotVillageTerrain {
                                 edgeY = mountainHeight(ground, mountain.slopeGround(x, z, ground), fenceHeight, fraction);
                             }
                             edgeY = Math.min(edgeY, ground + 6);
+                        }
+                    }
+                }
+                if (harmonicColumn && !clearTrees && platforms.isEmpty()) {
+                    int original = mountain.originalHeight(x, z, Integer.MIN_VALUE);
+                    if (original != Integer.MIN_VALUE) {
+                        int solved = mountain.harmonic.target(x, z, original, edgeY, distance, reach);
+                        if (solved != edgeY) {
+                            // Never exceed the protected-volume envelope checked by measureProtection.
+                            int min = Math.min(edgeY, Math.min(ground, vanillaTarget));
+                            int max = Math.max(edgeY, ground + 6);
+                            edgeY = Math.max(min, Math.min(max, solved));
                         }
                     }
                 }
@@ -1259,6 +1282,9 @@ final class PlotVillageTerrain {
                     int adjusted = blendedHeight(ground, edgeY, weight, irregular);
                     if (shaped && (PlotVillageLandscape.protectedColumn(level, x, z, ground, mountain != null)
                             || PlotVillageSite.openFluid(level.m_8055_(new BlockPos(x, ground + 1, z))))) continue;
+                    if (harmonicColumn) {
+                        mountain.harmonic.sample(x, z, distance <= 1.5, distance <= 1.5 ? adjusted - ground : 0);
+                    }
                     if (distance <= 4 || adjusted != ground) {
                         int top = level.m_6924_(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
                         clearTreeColumn(level, x, z, distance <= 4 ? top : Math.min(top, Math.max(ground, adjusted) + 1));
@@ -1297,6 +1323,13 @@ final class PlotVillageTerrain {
         int rise = Math.max(0, Math.min(PlotVillageSite.MAX_FOUNDATION_RISE, fence - ground));
         double reach = Math.max(9, rise + 5);
         return vergeHeight(ground, ground + rise, distance, reach, false);
+    }
+
+    private static boolean nearVergeWell(List<BlockPos> wells, int x, int z) {
+        for (BlockPos well : wells) {
+            if (Math.max(Math.abs(x - well.m_123341_()), Math.abs(z - well.m_123343_())) <= WELL_VERGE_RANGE) return true;
+        }
+        return false;
     }
 
     static int wellVergeHeight(List<BlockPos> wells, int x, int z, int target) {

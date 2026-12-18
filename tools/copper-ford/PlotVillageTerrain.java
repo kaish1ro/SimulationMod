@@ -356,6 +356,7 @@ final class PlotVillageTerrain {
     }
 
     static boolean canSearch(PlotVillageData data) {
+        if (ReplayMode.stopped(data.searchVersion)) return false;
         return data.searchVersion >= CONTINUED_SEARCH_VERSION || data.searched < EXHAUSTED;
     }
 
@@ -382,6 +383,9 @@ final class PlotVillageTerrain {
     }
 
     static String status(PlotVillageData data) {
+        if (data.searchVersion == ReplayMode.PAUSED) return "Строительство приостановлено. Оставлен исходный рельеф.";
+        if (data.searchVersion == ReplayMode.REJECTED)
+            return "Площадка не прошла проверку. Отойди от деревни и повтори сброс через утилиту. Подробности в latest.log.";
         if (data.ready) return "Медный Брод готов. Координаты: /simvillage locate";
         if (data.origin != null) {
             if (data.searchVersion >= VOLUME_PROTECTION_VERSION) {
@@ -481,6 +485,7 @@ final class PlotVillageTerrain {
     }
 
     static void place(ServerLevel level, PlotVillageData data) {
+        if (ReplayMode.stopped(data.searchVersion)) return;
         if (data.searchVersion >= VOLUME_PROTECTION_VERSION) {
             placeMeasured(level, data);
             return;
@@ -939,7 +944,9 @@ final class PlotVillageTerrain {
                 group.unavailable.add(key);
             }
         }
-        data.origin = null;
+        // Never silently switch sites during a comparison on the same seed.
+        if (data.searchVersion == ReplayMode.REBUILD) data.searchVersion = ReplayMode.REJECTED;
+        else data.origin = null;
         data.checkedChunks = 0;
         finishSiteWork(level);
         PENDING_CHUNKS.remove(level);
@@ -1566,6 +1573,7 @@ final class PlotVillageTerrain {
     }
 
     private static void markReady(PlotVillageData data) {
+        if (data.searchVersion == ReplayMode.REBUILD) data.searchVersion = VERSION;
         data.ready = true;
         data.m_77762_();
         LogUtils.getLogger().info("Plot village generated at {}", data.origin);

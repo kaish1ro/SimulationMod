@@ -32,9 +32,9 @@ $cp = (@($base) + $deps | Select-Object -Unique) -join ';'
 $javac = Join-Path $Jdk 'bin/javac.exe'
 $java = Join-Path $Jdk 'bin/java.exe'
 $jar = Join-Path $Jdk 'bin/jar.exe'
-& $javac -proc:none --release 17 -encoding UTF-8 -cp $cp -d $classes "$root/PlotVillageTerrain.java" "$root/HarmonicVerge.java"
+& $javac -proc:none --release 17 -encoding UTF-8 -cp $cp -d $classes "$root/PlotVillageTerrain.java" "$root/HarmonicVerge.java" "$root/ReplayMode.java"
 if ($LASTEXITCODE) { throw 'Terrain compilation failed.' }
-& $javac -proc:none --release 17 -encoding UTF-8 -cp "$classes;$cp" -d $tests "$root/HarmonicVergeTest.java" "$root/NaturalVergeTest.java" "$root/VerifyPlotJar.java"
+& $javac -proc:none --release 17 -encoding UTF-8 -cp "$classes;$cp" -d $tests "$root/HarmonicVergeTest.java" "$root/NaturalVergeTest.java" "$root/VerifyPlotJar.java" "$root/ReplayStateTest.java"
 if ($LASTEXITCODE) { throw 'Verifier compilation failed.' }
 & $java -Xverify:all -cp "$tests;$classes" com.eternity.simulation.village.HarmonicVergeTest
 if ($LASTEXITCODE) { throw 'Solver test failed.' }
@@ -48,6 +48,8 @@ $runtime = (@($tests,$output) + $deps + @("$mc/versions/1.20.1/1.20.1.jar") | Se
 $template = Join-Path $root '../../src/main/resources/data/simulation/structures/plot_village.nbt'
 & $java -Xverify:all -cp $runtime VerifyPlotJar $output $template
 if ($LASTEXITCODE) { throw 'Copper Ford verifier failed.' }
+& $java -Xverify:all -cp $runtime com.eternity.simulation.village.ReplayStateTest
+if ($LASTEXITCODE) { throw 'Replay state test failed.' }
 & node "$root/verify-routes.mjs" $template
 if ($LASTEXITCODE) { throw 'Route verification failed.' }
 Write-Output "ARTIFACT=$output"

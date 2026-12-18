@@ -1,9 +1,26 @@
-# Copper Ford: harmonic verge A/B
+# Медный Брод. Переход к естественному рельефу
 
-This local experiment uses the pinned v21 release as the baseline. The build replaces only terrain implementation classes in that release and verifies the result. Run .\tools\copper-ford\build-harmonic.ps1 to rebuild. No files in the main repository are changed.
+Цель правки — сохранить высоту у ограды и дорог, сгладить переход к холмам и оставить исходную землю и деревья на дальнем краю там, где перепад уже исчезает. Готовые деревни не перестраиваются.
 
-The clearing pass captures the original heightmap and a mask for the transition band. The solver spreads height corrections from the near edge with zero correction at the outer edge, then eases to zero over the last eight blocks. Authored paths and apron tiles, well surroundings, masked columns and existing platform ramps retain the v21 logic. Existing water, protected-volume and placement checks still apply.
+В первой версии все 474 точки у ограды отбрасывались как часть шаблона. Теперь первый ряд, дороги с обочинами и опоры служат фиксированными границами. Декоративная полоса травы за первым рядом перемещается вместе с землёй. Защищённые колонки, вода и окрестности колодцев исключены из расчёта.
 
-For an A/B in SecondClient make two new worlds with the same seed. The experiment is enabled by default; use JVM option -Dsimulation.copperFord.classicVerge=true for the v21 baseline. Do not compare by switching modes in an already-generated world. If generation is interrupted after the clearing phase starts, a reload falls back to the existing v21 continuation rather than solving on a partial snapshot. Let the village finish in each run.
+До расчистки отдельный проход считывает рельеф. Вычисление SOR использует исходные высоты, уклоны соседних колонок и слабую привязку к прежнему профилю. Ближе к стене сильнее сглаживаются локальные выступы, дальше сохраняются неровности исходной поверхности. Итог ограничен диапазоном между исходной землёй и прежним планом до проверки опоры. Расчистка деревьев и укладка грунта используют один расчёт. Если прервать сбор высот, он начнётся заново. После начала расчистки сохраняется прежний механизм продолжения без неполного расчёта.
 
-Compare the outer and inner seams, visible cuts/fill and generation time. The synthetic and v21 verifiers do not evaluate the in-game appearance or real generation time.
+## Сборка и проверка
+
+В PowerShell из корня репозитория с JDK 17 в PATH можно собрать обновление из базового JAR v21 в `release`.
+
+```powershell
+./tools/copper-ford/build-harmonic.ps1 -Jdk (Split-Path (Split-Path (Get-Command javac).Source))
+```
+
+Для полной пересборки из исходного мода подходит `build.ps1 -BaseJar ... -Verify`. Оба способа проверяют профиль из упакованного JAR, уклоны от −25 до +16, край зоны работ, рельеф и маршруты без запуска игры. Файл в `release` остаётся базой v21. Устанавливать нужно полученный в `build` JAR.
+
+Для визуального сравнения нужны два новых мира с одним сидом. По умолчанию действует сглаживание, параметр JVM `-Dsimulation.copperFord.classicVerge=true` включает v21. После завершения генерации строка `Copper Ford natural verge` в журнале показывает количество опор и пересмотренных высот до финальных проверок. Внешний вид и время генерации тесты кода не оценивают.
+
+## Результаты проверки
+
+1. На исходной логике тест профиля выявил пропуск первого ряда. После исправления на открытом профиле найдены все 474 опоры и переходы с четырёх сторон.
+2. Исправлен скачок с 83 до 80 на краю насыпи. Прошли проверки 42 перепадов высот и сохранения удалённого гребня.
+3. Расчёт перенесён до вырубки. Проверка одиночной кочки показала совпадение высот расчистки и укладки.
+4. Полная и упрощённая сборки дали одинаковое содержимое JAR. Прошли проверки 56 исходных и 90 расширенных частей структуры и трёх маршрутов. Следующий шаг — визуальное сравнение при новой генерации.

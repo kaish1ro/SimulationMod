@@ -617,6 +617,7 @@ final class PlotVillageTerrain {
         boolean finishing;
         int cleanedChunks;
         HarmonicVerge harmonic;
+        int surveyedChunks;
         PlotVillageCleanup cleanup;
         int terrainPass;
         int terrainChunk;
@@ -748,17 +749,23 @@ final class PlotVillageTerrain {
         ChunkArea edits = ChunkArea.around(origin, editCollar(data));
         boolean checking = data.checkedChunks < site.count();
         boolean clearing = !checking && data.checkedChunks < site.count() + edits.count();
-        if (!checking && !clearing && work.harmonic != null && !work.harmonic.ready()) return;
+        // The extra read-only pass never advances the saved clearing cursor.
+        // Reloading during capture simply recaptures the whole height field.
+        boolean survey = !checking && work.harmonic != null && work.surveyedChunks < edits.count();
+        if (!checking && !survey && work.harmonic != null && !work.harmonic.ready()) return;
         ChunkArea area = checking ? site : edits;
-        int start = checking ? data.checkedChunks : clearing ? data.checkedChunks - site.count() : data.placedChunks;
+        int start = survey ? work.surveyedChunks : checking ? data.checkedChunks
+                : clearing ? data.checkedChunks - site.count() : data.placedChunks;
         int end = Math.min(area.count(), start + (adaptive && checking ? 4 : PIPELINE_SIZE));
         int grade = adapted(data) ? 2 : 0;
         long deadline = System.nanoTime() + 4_000_000L;
         for (int index = start; index < end; index++) {
             int cx = area.x(index), cz = area.z(index), x = cx << 4, z = cz << 4;
-            boolean next = index == (checking ? data.checkedChunks : clearing ? data.checkedChunks - site.count() : data.placedChunks);
+            boolean next = index == (survey ? work.surveyedChunks : checking ? data.checkedChunks
+                    : clearing ? data.checkedChunks - site.count() : data.placedChunks);
             if (!mayEditChunk(origin, x, z, checking ? 6 : adaptive ? ADAPTIVE_COLLAR : 29)) {
-                if (next) advance(data, checking || clearing);
+                if (next && survey) work.surveyedChunks++;
+                else if (next) advance(data, checking || clearing);
                 continue;
             }
             if (adaptive) work.tickets.add(new ChunkPos(cx, cz));
@@ -776,20 +783,22 @@ final class PlotVillageTerrain {
             } else {
                 ColumnProtection protection = work.get(level, chunk, x, z);
                 var wells = gradedVerge ? work.nearbyWells(level, chunk, x, z) : List.<BlockPos>of();
+                var platforms = adaptive && (!clearing || work.harmonic != null)
+                        ? work.platforms(level, chunk, x, z) : List.<BoundingBox>of();
                 if (clearing) {
                     if (naturalSlope) work.recordGround(level, x, z);
                     blendCompact(level, origin, x, z, true, true, true, true, null, null, protection.excluded(),
-                            adaptive, List.of(), gradedVerge, supportedVerge, wells, naturalSlope ? work : null);
+                            adaptive, platforms, gradedVerge, supportedVerge, wells, naturalSlope ? work : null, survey);
                 } else {
                     var skippedApron = new java.util.BitSet();
                     int[] offsets = new int[256];
-                    var platforms = adaptive ? work.platforms(level, chunk, x, z) : List.<BoundingBox>of();
                     blendCompact(level, origin, x, z, true, false, true, true, skippedApron, offsets, protection.excluded(),
-                            adaptive, platforms, gradedVerge, supportedVerge, wells, naturalSlope ? work : null);
+                            adaptive, platforms, gradedVerge, supportedVerge, wells, naturalSlope ? work : null, false);
                     if (!placeTile(level, origin, x, z, true, true, true, skippedApron, offsets, adaptive)) return;
                 }
             }
-            advance(data, checking || clearing);
+            if (survey) work.surveyedChunks++;
+            else advance(data, checking || clearing);
             if (System.nanoTime() >= deadline) break;
         }
         if (data.placedChunks == edits.count()) {
@@ -800,6 +809,10 @@ final class PlotVillageTerrain {
             if (data.searchVersion >= TERRAIN_CLEANUP_VERSION && !cleanPlacedTerrain(level, work, edits, naturalSlope,
                     data.searchVersion >= FLUSH_OVERHANG_VERSION)) return;
             if (adaptive && !cleanPlacedVegetation(level, work, edits)) return;
+            if (work.harmonic != null) {
+                LogUtils.getLogger().info("Copper Ford natural verge: {} fence anchors, {} total anchors, {} adjusted targets",
+                        work.harmonic.fenceCount(), work.harmonic.anchorCount(), work.harmonic.relaxedColumns());
+            }
             markReady(data);
             PENDING_CHUNKS.remove(level);
             SURVEY_GROUPS.remove(level);
@@ -1167,14 +1180,14 @@ final class PlotVillageTerrain {
             boolean adapt, boolean clearTrees, boolean extended, boolean shaped,
             java.util.BitSet skippedApron, int[] verticalOffsets) {
         blendCompact(level, origin, chunkX, chunkZ, adapt, clearTrees, extended, shaped, skippedApron, verticalOffsets,
-                UNPROTECTED.excluded(), false, List.of(), false, false, List.of(), null);
+                UNPROTECTED.excluded(), false, List.of(), false, false, List.of(), null, false);
     }
 
     private static void blendCompact(ServerLevel level, BlockPos origin, int chunkX, int chunkZ,
             boolean adapt, boolean clearTrees, boolean extended, boolean shaped,
             java.util.BitSet skippedApron, int[] verticalOffsets, java.util.BitSet protectedColumns, boolean adaptive,
             List<BoundingBox> platforms, boolean gradedVerge, boolean supportedVerge, List<BlockPos> wells,
-            SiteWork mountain) {
+            SiteWork mountain, boolean survey) {
         int west = origin.m_123341_();
         int north = origin.m_123343_();
         int[][] palette = shaped && !gradedVerge ? PlotVillageSite.palette(level) : null;
@@ -1191,7 +1204,7 @@ final class PlotVillageTerrain {
                     continue;
                 }
                 if (distance == 0) {
-                    if (clearTrees) clearTreeColumn(level, x, z, level.m_6924_(Heightmap.Types.WORLD_SURFACE, x, z) - 1);
+                    if (clearTrees && !survey) clearTreeColumn(level, x, z, level.m_6924_(Heightmap.Types.WORLD_SURFACE, x, z) - 1);
                     continue;
                 }
                 double reach = transitionReach(x, z, localZ >= LENGTH, adaptive);
@@ -1234,11 +1247,10 @@ final class PlotVillageTerrain {
                     irregular = 0;
                 }
                 boolean fixedRoad = path || authored >= 0 && roadShoulder(localX, localZ, authored);
-                boolean harmonicColumn = mountain != null && mountain.harmonic != null
-                        && authored < 0 && distance < reach && !nearVergeWell(wells, x, z);
-                final int vanillaTarget = edgeY;
+                boolean harmonicColumn = mountain != null && mountain.harmonic != null && !nearVergeWell(wells, x, z);
+                int platform = Integer.MIN_VALUE;
                 if (adaptive && !fixedRoad) {
-                    int platform = platformRamp(platforms, x, z, ground, Integer.MIN_VALUE);
+                    platform = platformRamp(platforms, x, z, ground, Integer.MIN_VALUE);
                     int fenceHeight = (int) Math.round(origin.m_123342_() + smoothEdge);
                     if (mountain != null && mountain.gradedFoundation && fenceHeight > ground) {
                         edgeY = Math.max(Math.min(edgeY, raisedVergeHeight(ground, fenceHeight, distance)),
@@ -1246,23 +1258,19 @@ final class PlotVillageTerrain {
                     } else {
                         edgeY = Math.max(edgeY, platform);
                         if (mountain != null) {
-                            if (!clearTrees && ground - fenceHeight >= 10) {
+                            if ((!clearTrees || harmonicColumn && !survey) && ground - fenceHeight >= 10) {
                                 edgeY = mountainHeight(ground, mountain.slopeGround(x, z, ground), fenceHeight, fraction);
                             }
                             edgeY = Math.min(edgeY, ground + 6);
                         }
                     }
                 }
-                if (harmonicColumn && !clearTrees && platforms.isEmpty()) {
-                    int original = mountain.originalHeight(x, z, Integer.MIN_VALUE);
-                    if (original != Integer.MIN_VALUE) {
-                        int solved = mountain.harmonic.target(x, z, original, edgeY, distance, reach);
-                        if (solved != edgeY) {
-                            // Never exceed the protected-volume envelope checked by measureProtection.
-                            int min = Math.min(edgeY, Math.min(ground, vanillaTarget));
-                            int max = Math.max(edgeY, ground + 6);
-                            edgeY = Math.max(min, Math.min(max, solved));
-                        }
+                boolean ramp = platform >= Math.min(ground, edgeY);
+                if (harmonicColumn && !fixedRoad && !ramp) {
+                    if (survey) {
+                        edgeY = HarmonicVerge.outerGrade(ground, edgeY, distance, reach);
+                    } else if (mountain.originalHeight(x, z, Integer.MIN_VALUE) == ground) {
+                        edgeY = mountain.harmonic.resolvedHeight(x, z, ground, edgeY, distance, reach, clearTrees);
                     }
                 }
                 int beforeWell = edgeY;
@@ -1282,8 +1290,10 @@ final class PlotVillageTerrain {
                     int adjusted = blendedHeight(ground, edgeY, weight, irregular);
                     if (shaped && (PlotVillageLandscape.protectedColumn(level, x, z, ground, mountain != null)
                             || PlotVillageSite.openFluid(level.m_8055_(new BlockPos(x, ground + 1, z))))) continue;
-                    if (harmonicColumn) {
-                        mountain.harmonic.sample(x, z, distance <= 1.5, distance <= 1.5 ? adjusted - ground : 0);
+                    if (survey) {
+                        if (harmonicColumn) mountain.harmonic.sampleTerrain(x, z, authored >= 0, fixedRoad || ramp,
+                                distance, ground, adjusted);
+                        continue;
                     }
                     if (distance <= 4 || adjusted != ground) {
                         int top = level.m_6924_(Heightmap.Types.WORLD_SURFACE, x, z) - 1;

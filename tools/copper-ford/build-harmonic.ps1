@@ -34,7 +34,7 @@ $java = Join-Path $Jdk 'bin/java.exe'
 $jar = Join-Path $Jdk 'bin/jar.exe'
 & $javac -proc:none --release 17 -encoding UTF-8 -cp $cp -d $classes "$root/PlotVillageTerrain.java" "$root/HarmonicVerge.java"
 if ($LASTEXITCODE) { throw 'Terrain compilation failed.' }
-& $javac -proc:none --release 17 -encoding UTF-8 -cp "$classes;$cp" -d $tests "$root/HarmonicVergeTest.java" "$root/VerifyPlotJar.java"
+& $javac -proc:none --release 17 -encoding UTF-8 -cp "$classes;$cp" -d $tests "$root/HarmonicVergeTest.java" "$root/NaturalVergeTest.java" "$root/VerifyPlotJar.java"
 if ($LASTEXITCODE) { throw 'Verifier compilation failed.' }
 & $java -Xverify:all -cp "$tests;$classes" com.eternity.simulation.village.HarmonicVergeTest
 if ($LASTEXITCODE) { throw 'Solver test failed.' }
@@ -42,6 +42,8 @@ $output = Join-Path $build 'simulation-0.1.0.jar'
 Copy-Item -LiteralPath $base -Destination $output
 & $jar --update --file $output -C $classes .
 if ($LASTEXITCODE) { throw 'Jar update failed.' }
+& $java -Xverify:all -cp "$tests;$output" com.eternity.simulation.village.NaturalVergeTest
+if ($LASTEXITCODE) { throw 'Apron boundary test failed.' }
 $runtime = (@($tests,$output) + $deps + @("$mc/versions/1.20.1/1.20.1.jar") | Select-Object -Unique) -join ';'
 $template = Join-Path $root '../../src/main/resources/data/simulation/structures/plot_village.nbt'
 & $java -Xverify:all -cp $runtime VerifyPlotJar $output $template

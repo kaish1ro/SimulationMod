@@ -19,6 +19,8 @@ final class Anatomy {
             RUST=0xa2552c, COPPER=0xdc8942, SILK=0xffd498;
     private static final V X=new V(1,0,0),Y=new V(0,1,0);
     private final Mesh mesh;
+    private boolean small;
+    private double stride,fold,bite,crouch;
     private Anatomy(Mesh mesh){this.mesh=mesh;}
 
     // Octagonal cross sections give the limbs a flat, pixel-textured bevel.
@@ -67,6 +69,17 @@ final class Anatomy {
         V coxa=hip.toward(knee,.31).plus(new V(0,.1,0));
         V ankle=new V(a[3],-.62+shift,side*a[4]);
         V foot=new V(a[5],-.083,side*a[6]);
+        if(stride>0 || fold>0 || bite>0 || crouch>0 || small){
+            // Opposing tetrapods alternate; the planted half moves back under the body.
+            double phase=t*(small?.75:.45)+Math.PI*(i+(side==1?1:0));
+            double lift=Math.max(0,Math.sin(phase))*stride;
+            double step=.46*Math.cos(phase)*stride;
+            double reach=1-.29*fold-.08*crouch;
+            double rake=i==0?bite:0;
+            knee=knee.plus(new V(.26*step-.25*rake,.38*crouch-.2*lift,-side*.28*fold));
+            ankle=new V(ankle.x*reach+.7*step-.43*rake,ankle.y-.19*lift-.42*fold-.48*rake,ankle.z*reach);
+            foot=new V(foot.x*reach+step-.45*rake,foot.y-.34*lift-.83*fold-.74*rake,foot.z*reach);
+        }
         V tip=foot.plus(new V(i<2?-.14:.14,.083,side*.04));
         limb(hip,coxa,.20,.22,BLACK);
         joint(coxa,.215,BARK);
@@ -82,14 +95,14 @@ final class Anatomy {
         limb(ankle,foot,.095,.053,BLACK);
         limb(foot,tip,.057,0,COPPER);
         // Small contrasting guard hairs point back along the shin.
-        for(int j=0;j<4;j++){
+        for(int j=0;!small && j<4;j++){
             V base=knee.toward(ankle,.24+.105*j);
             limb(base.plus(new V(0,-.07,side*.055)),
                  base.plus(new V((i<2?-.12:.12),-.18,side*(.20-.012*j))),.033,.003,HAIR);
         }
     }
     private void body(double t) {
-        double breath=.036*Math.sin(t*.081);
+        double breath=.036*Math.sin(t*.081)+crouch*.34-fold*.08+stride*.045*Math.sin(t*.9);
         double y=-1.25+breath;
         for(int side:new int[]{-1,1})for(int i=0;i<4;i++)leg(i,side,t,breath);
         // Distinct abdomen, pedicel and broad prosoma.
@@ -99,7 +112,7 @@ final class Anatomy {
         oval(new V(-.63,y-.35,0),.665,.28,.54,BLACK,false);
         for(int s:new int[]{-1,1}) {
             // Paired copper chevrons visible looking up from the floor.
-            for(int i=0;i<4;i++) {
+            for(int i=0;!small && i<4;i++) {
                 double x=.53+.33*i;
                 double radius=new double[]{.895,.98,.985,.89}[i];
                 V base=new V(x,y+.08-(.74-breath*.55)*radius,s*.065);
@@ -121,13 +134,13 @@ final class Anatomy {
             V pad=new V(-1.99+twitch,y+.09,s*.79);
             limb(palp,pad,.113,.076,BLACK);
             joint(pad,.092,HAIR);
-            V jaw=new V(-1.32,y-.02,s*.19);
+            V jaw=new V(-1.32-.15*bite,y-.02,s*(.19+.085*bite));
             oval(jaw,.342,.275,.20,BARK,false);
             V fang=jaw.plus(new V(-.48,.05,0));
             limb(jaw.plus(new V(-.23,0,0)),fang,.126,.078,COPPER);
             limb(fang,fang.plus(new V(-.14,.18,-s*.08)),.08,0,SILK);
             // A row of eyes on the front of the carapace, aimed down the gallery.
-            for(int i=0;i<4;i++){
+            for(int i=0;i<(small?1:4);i++){
                 V p=switch(i){
                     case 0 -> new V(-1.32,y-.335,s*.135);
                     case 1 -> new V(-1.229,y-.343,s*.349);
@@ -143,4 +156,9 @@ final class Anatomy {
         }
     }
     static void draw(double ticks,Mesh mesh){new Anatomy(mesh).body(ticks);}
+    static void animated(double ticks,Mesh mesh,boolean small,double stride,double fold,double bite,double crouch){
+        var body=new Anatomy(mesh);
+        body.small=small;body.stride=stride;body.fold=fold;body.bite=bite;body.crouch=crouch;
+        body.body(ticks);
+    }
 }

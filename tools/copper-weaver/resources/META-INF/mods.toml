@@ -4,9 +4,9 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="copperweaver"
-version="0.1.0"
+version="0.2.0"
 displayName="Copper Ford — Медный ткач"
-description="Птицеед в шахте Медного Брода. Первый этап без атак."
+description="Птицеед в шахте Медного Брода. Укусы, прыжки, паутина и выводок."
 
 [[dependencies.copperweaver]]
 modId="forge"

@@ -22,7 +22,13 @@ public final class CopperWeaver {
     private static final DeferredRegister<EntityType<?>> TYPES=DeferredRegister.create(ForgeRegistries.ENTITY_TYPES,ID);
     static final RegistryObject<EntityType<Goliath>> TYPE=TYPES.register("goliath",
         () -> EntityType.Builder.<Goliath>m_20704_(Goliath::new,MobCategory.MISC)
-            .m_20699_(Chamber.WIDTH,Chamber.HEIGHT).m_20702_(6).m_20712_(ID+":goliath"));
+            .m_20699_(Chamber.WIDTH,Chamber.HEIGHT).m_20717_(1).m_20702_(6).m_20712_(ID+":goliath"));
+    static final RegistryObject<EntityType<Broodling>> YOUNG=TYPES.register("broodling",
+        () -> EntityType.Builder.<Broodling>m_20704_(Broodling::new,MobCategory.MISC)
+            .m_20699_(.78f,.55f).m_20716_().m_20698_().m_20717_(2).m_20712_(ID+":broodling"));
+    static final RegistryObject<EntityType<Silk>> SILK=TYPES.register("silk",
+        () -> EntityType.Builder.<Silk>m_20704_(Silk::new,MobCategory.MISC)
+            .m_20699_(.4f,.4f).m_20716_().m_20698_().m_20717_(1).m_20712_(ID+":silk"));
 
     public CopperWeaver(FMLJavaModLoadingContext context) {
         var bus=context.getModEventBus();
@@ -32,6 +38,7 @@ public final class CopperWeaver {
     }
 
     private void attributes(EntityAttributeCreationEvent event) {
+        event.put(YOUNG.get(),Mob.m_21552_().m_22268_(Attributes.f_22276_,8).m_22265_());
         event.put(TYPE.get(),Mob.m_21552_().m_22268_(Attributes.f_22276_,120)
             .m_22268_(Attributes.f_22278_,1).m_22268_(Attributes.f_22279_,0).m_22265_());
     }

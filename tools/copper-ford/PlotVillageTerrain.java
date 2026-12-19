@@ -606,7 +606,7 @@ final class PlotVillageTerrain {
 
     private record ColumnProtection(java.util.BitSet excluded, String rejection) {}
     private static final ColumnProtection UNPROTECTED = new ColumnProtection(new java.util.BitSet(), null);
-    private enum TerrainPass { SURVEY, PLAN_PILLARS, PILLARS, FRAGMENTS, RESURVEY, PLAN_PITS, PITS }
+    private enum TerrainPass { SURVEY, PLAN_PILLARS, PILLARS, FRAGMENTS, RESURVEY, PLAN_PITS, PITS, RELIEF }
     private static final TerrainPass[] TERRAIN_PASSES = TerrainPass.values();
 
     private static final class SiteWork {
@@ -622,6 +622,7 @@ final class PlotVillageTerrain {
         boolean finishing;
         int cleanedChunks;
         HarmonicVerge harmonic;
+        VergeSprings springs;
         int surveyedChunks;
         PlotVillageCleanup cleanup;
         int terrainPass;
@@ -747,6 +748,7 @@ final class PlotVillageTerrain {
             if (naturalSlope && data.checkedChunks <= site.count() && data.placedChunks == 0
                     && !Boolean.getBoolean("simulation.copperFord.classicVerge")) {
                 int padding = ADAPTIVE_COLLAR + 2;
+                work.springs = new VergeSprings();
                 work.harmonic = new HarmonicVerge(origin.m_123341_() - padding, origin.m_123343_() - padding,
                         WIDTH + 2 * padding, LENGTH + 2 * padding);
             }
@@ -757,6 +759,11 @@ final class PlotVillageTerrain {
         // The extra read-only pass never advances the saved clearing cursor.
         // Reloading during capture simply recaptures the whole height field.
         boolean survey = !checking && work.harmonic != null && work.surveyedChunks < edits.count();
+        if (clearing && !survey && work.springs != null) {
+            work.springs.apply(level::m_8055_, (pos, state) -> level.m_7731_(pos, state, WRITE_FLAGS),
+                    pos -> level.m_186469_(pos, level.m_8055_(pos).m_60819_().m_76152_(), 1), work.harmonic);
+            work.springs = null;
+        }
         if (!checking && !survey && work.harmonic != null && !work.harmonic.ready()) return;
         ChunkArea area = checking ? site : edits;
         int start = survey ? work.surveyedChunks : checking ? data.checkedChunks
@@ -851,6 +858,14 @@ final class PlotVillageTerrain {
                 case RESURVEY -> work.cleanup.capture(level, x, z, null);
                 case PLAN_PITS -> work.cleanup.planPits(level, x, z);
                 case PITS -> work.cleanup.fill(level, x, z, (xx, zz) -> cleanupRoadHeight(work.origin, xx, zz));
+                case RELIEF -> {
+                    if (naturalSlope && work.harmonic != null) {
+                        if (work.terrainChunk == 0) work.cleanup.planRelief(
+                                (xx, zz) -> work.originalHeight(xx, zz, Integer.MIN_VALUE),
+                                (xx, zz) -> reliefColumn(work.origin, xx, zz, 18));
+                        work.cleanup.applyRelief(level, x, z);
+                    }
+                }
             }
             work.terrainChunk++;
             if (System.nanoTime() >= deadline) break;
@@ -884,6 +899,20 @@ final class PlotVillageTerrain {
         return result;
     }
 
+    private static double vergeDistance(BlockPos origin, int x, int z) {
+        int dx = x - origin.m_123341_(), dz = z - origin.m_123343_();
+        return Math.hypot(Math.max(0, Math.max(-dx, dx - WIDTH + 1)),
+                Math.max(0, Math.max(-dz, dz - LENGTH + 1)));
+    }
+
+    private static boolean reliefColumn(BlockPos origin, int x, int z, int radius) {
+        int dx = x - origin.m_123341_(), dz = z - origin.m_123343_();
+        double d = vergeDistance(origin, x, z);
+        if (d <= 1.5 || d > radius) return false;
+        int profile = apronProfile(dx, dz);
+        return profile < 0 || profile < PATH_HEIGHT_OFFSET && !roadShoulder(dx, dz, profile);
+    }
+
     private static int cleanupRoadHeight(BlockPos origin, int x, int z) {
         int profile = apronProfile(x - origin.m_123341_(), z - origin.m_123343_());
         return profile >= PATH_HEIGHT_OFFSET ? origin.m_123342_() + profile - PATH_HEIGHT_OFFSET : -1000;
@@ -904,6 +933,7 @@ final class PlotVillageTerrain {
     }
 
     private static boolean cleanPlacedVegetation(ServerLevel level, SiteWork work, ChunkArea area) {
+        if (work.cleanedChunks == 0 && work.cleanup != null) work.cleanup.beginFinalCheck();
         long deadline = System.nanoTime() + 3_000_000L;
         int end = Math.min(area.count(), work.cleanedChunks + PIPELINE_SIZE);
         while (work.cleanedChunks < end) {
@@ -914,7 +944,35 @@ final class PlotVillageTerrain {
                 work.tickets.add(new ChunkPos(cx, cz));
                 if (chunk == null) return false;
                 var protection = work.get(level, chunk, x, z);
+                if (work.harmonic != null && work.cleanup != null && mayEditChunk(work.origin, x, z, 24)) {
+                    for (int zz = z; zz < z + 16; zz++) for (int xx = x; xx < x + 16; xx++)
+                        if (reliefColumn(work.origin, xx, zz, 24)) work.cleanup.recheckSurface(level, xx, zz);
+                }
                 PlotVillageLandscape.cleanVegetationChunk(level, chunk, x, z, work.origin, WIDTH, LENGTH, protection.excluded());
+                if (work.harmonic != null && work.cleanup != null && mayEditChunk(work.origin, x, z, 24)) {
+                    for (int zz = z; zz < z + 16; zz++) for (int xx = x; xx < x + 16; xx++) {
+                        if (!reliefColumn(work.origin, xx, zz, 24)) continue;
+                        int y = level.m_6924_(Heightmap.Types.WORLD_SURFACE, xx, zz) - 1;
+                        var p = new BlockPos(xx, y, zz);
+                        var state = level.m_8055_(p);
+                        // A mineshaft bounding box may include the sky. Keep its blocks
+                        // protected, removing only a snow layer directly over air.
+                        if (VergeRelief.removeLooseSnow(PlotVillageLandscape.snowLayer(state), chunk.m_6319_() > 0,
+                                level.m_8055_(p.m_7495_()).m_60795_(), vergeDistance(work.origin, xx, zz))) {
+                            level.m_7731_(p, Blocks.f_50016_.m_49966_(), WRITE_FLAGS);
+                        }
+                        if (VergeRelief.nestY(y, PlotVillageLandscape.snowLayer(state)) != y) {
+                            p = p.m_7495_();
+                            state = level.m_8055_(p);
+                        }
+                        if (state.m_60734_() instanceof net.minecraft.world.level.block.BeehiveBlock
+                                && net.minecraft.core.registries.BuiltInRegistries.f_256975_.m_7981_(
+                                        state.m_60734_()).toString().equals("minecraft:bee_nest")) {
+                            work.cleanup.lowerNest(level, p);
+                        }
+                        work.cleanup.finishPinhole(level, xx, zz);
+                    }
+                }
             }
             work.cleanedChunks++;
             if (System.nanoTime() >= deadline) break;
@@ -1064,12 +1122,15 @@ final class PlotVillageTerrain {
             LogUtils.getLogger().error("Missing plot village tile {}", key);
             return false;
         }
+        // The expanded capture already has resolved connections. A neighbour
+        // update here may break signs, ladders or vines supported by the next
+        // tile. Keep their captured shapes during placement across chunk seams.
         var settings = new StructurePlaceSettings().m_74381_(new BoundingBox(
                 x, base.m_123342_(), z, x + 15, base.m_123342_() + HEIGHT - 1, z + 15))
-                .m_74392_(true).m_163782_(false);
+                .m_74392_(!extended).m_163782_(false).m_74402_(extended);
         if (shaped || !skipped.isEmpty()) settings.m_74383_(new PlaceApronColumns(skipped, offsets, grassVerge ? origin : null));
         if (adapt || extended) prepareFoundation(level, origin, x, z, extended);
-        if (!tile.m_230328_(level, base, base, settings, level.f_46441_, 2)) {
+        if (!tile.m_230328_(level, base, base, settings, level.f_46441_, extended ? WRITE_FLAGS : 2)) {
             LogUtils.getLogger().error("Could not place plot village tile {}", key);
             return false;
         }
@@ -1283,7 +1344,15 @@ final class PlotVillageTerrain {
                 int beforeWell = edgeY;
                 if (!fixedRoad && !wells.isEmpty()) edgeY = wellVergeHeight(wells, x, z, edgeY);
                 boolean atWell = edgeY < beforeWell;
-                if (nearFence && edgeY < ground || supportedVerge && edgeY > ground) {
+                int shelfBase = Integer.MIN_VALUE;
+                // A fixed road used to skip the entire cut over an air gap, leaving
+                // the old hill suspended beside the trimmed approach.
+                if (nearFence && harmonicColumn && supportedVerge && ground - edgeY <= cutLimit(adaptive)
+                        && VergeRelief.nearRoute(distance, fixedRoad, atWell, ramp, ground, edgeY,
+                                d -> apronProfile(localX + d, localZ) >= PATH_HEIGHT_OFFSET)) {
+                    shelfBase = PlotVillageCleanup.shelfBase(level, x, z, ground, edgeY);
+                }
+                if (shelfBase == Integer.MIN_VALUE && (nearFence && edgeY < ground || supportedVerge && edgeY > ground)) {
                     int safeHeight = supportedVerge ? supportedVergeHeight(level, x, z, ground, edgeY)
                             : gradedVerge ? trimShallowShelf(level, x, z, ground, edgeY)
                             : keepCaveRoof(level, x, z, ground, edgeY);
@@ -1295,8 +1364,16 @@ final class PlotVillageTerrain {
                 }
                 if (clearTrees) {
                     int adjusted = blendedHeight(ground, edgeY, weight, irregular);
-                    if (shaped && (PlotVillageLandscape.protectedColumn(level, x, z, ground, mountain != null)
-                            || PlotVillageSite.openFluid(level.m_8055_(new BlockPos(x, ground + 1, z))))) continue;
+                    if (shaped && PlotVillageLandscape.protectedColumn(level, x, z, ground, mountain != null)) continue;
+                    if (survey && harmonicColumn && !fixedRoad && !ramp && distance <= 24) {
+                        mountain.springs.sample(level::m_8055_, x, ground, z, adjusted,
+                                (int) Math.round(origin.m_123342_() + smoothEdge));
+                    }
+                    if (shaped && PlotVillageSite.openFluid(level.m_8055_(new BlockPos(x, ground + 1, z)))) {
+                        if (survey && harmonicColumn && !fixedRoad && !ramp && distance <= 24)
+                            mountain.springs.wetColumn(x, z, authored >= 0, distance, ground, adjusted);
+                        continue;
+                    }
                     if (survey) {
                         if (harmonicColumn) mountain.harmonic.sampleTerrain(x, z, authored >= 0, fixedRoad || ramp,
                                 distance, ground, adjusted);
@@ -1318,7 +1395,7 @@ final class PlotVillageTerrain {
                         if (!supportedVerge || fixedRoad) continue;
                     }
                     blendColumn(level, x, z, edgeY, weight, irregular, true, true, shaped, adaptive, supportedVerge,
-                            mountain != null);
+                            mountain != null, shelfBase);
                     if (authored >= 0 && !skippedApron.get(column)) {
                         if (PlotVillageLandscape.ground(level, x, z) != edgeY) skippedApron.set(column);
                         else if (shaped) verticalOffsets[column] = edgeY - origin.m_123342_() - authored;
@@ -1735,7 +1812,7 @@ final class PlotVillageTerrain {
                 double irregular = landscape ? Math.sin(Math.PI * fraction) * (
                         2.7 * Math.sin(x * .139 + z * .094) + 1.7 * Math.sin(x * .057 - z * .181)
                         + 0.9 * Math.sin(x * .41 + z * .29)) : 0;
-                blendColumn(level, x, z, origin.m_123342_() + edge, weight, irregular, sculpt, landscape, false, false, false, false);
+                blendColumn(level, x, z, origin.m_123342_() + edge, weight, irregular, sculpt, landscape, false, false, false, false, Integer.MIN_VALUE);
             }
         }
     }
@@ -1750,7 +1827,7 @@ final class PlotVillageTerrain {
 
     private static void blendColumn(ServerLevel level, int x, int z, int edge, double weight, double irregular,
             boolean sculpt, boolean landscape, boolean shaped, boolean adaptive, boolean supportedVerge,
-            boolean snowTerrain) {
+            boolean snowTerrain, int shelfBase) {
         int topSolid = level.m_6924_(Heightmap.Types.OCEAN_FLOOR, x, z) - 1;
         int ground = landscape ? PlotVillageLandscape.ground(level, x, z) : Math.min(topSolid,
                 level.m_7726_().m_8481_().m_214096_(x, z, Heightmap.Types.OCEAN_FLOOR_WG,
@@ -1772,6 +1849,7 @@ final class PlotVillageTerrain {
         var aboveGround = level.m_8055_(pos.m_122178_(x, worldTop, z));
         boolean submerged = PlotVillageSite.surfaceWater(aboveGround, worldTop, topSolid);
         if (landscape && (submerged || PlotVillageSite.openFluid(level.m_8055_(pos.m_122178_(x, ground + 1, z))))) return;
+        if (snowTerrain && !PlotVillageCleanup.intactBank(level, x, z, ground, adjusted)) return;
         if (landscape) {
             for (int y = adjusted - 1; y <= ground; y++) {
                 if (PlotVillageSite.openFluid(level.m_8055_(pos.m_122178_(x, y, z)))) return;
@@ -1812,6 +1890,13 @@ final class PlotVillageTerrain {
             if (submerged && y <= level.m_7726_().m_8481_().m_6337_()
                     && level.m_8055_(pos).m_60713_(Blocks.f_49990_)) continue;
             level.m_7731_(pos, air, WRITE_FLAGS);
+        }
+        if (shelfBase != Integer.MIN_VALUE) {
+            for (int y = shelfBase + 1; y < adjusted; y++) {
+                pos.m_122178_(x, y, z);
+                if (PlotVillageCleanup.shelfGap(level.m_8055_(pos)))
+                    level.m_7731_(pos, adjusted - y <= 3 ? dirt : stone, WRITE_FLAGS);
+            }
         }
         for (int y = ground + 1; y < adjusted; y++) {
             level.m_7731_(pos.m_122178_(x, y, z), adjusted - y <= 3 ? dirt : stone, WRITE_FLAGS);

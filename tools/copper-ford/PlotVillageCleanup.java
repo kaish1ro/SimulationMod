@@ -36,6 +36,7 @@ final class PlotVillageCleanup {
     private final int minimumSurface;
     private final int[] heights, cuts, fills, spans;
     private final int[] shelfFloors;
+    private int[] relief;
     private final BitSet eligible;
     private final BitSet checkedPillars;
     private final BitSet exposedShelves;
@@ -320,7 +321,7 @@ final class PlotVillageCleanup {
             int xx = x + dx * step, zz = z + dz * step, i = index(xx, zz);
             if (i < 0 || !eligible.get(i) || openedShelves.get(i)) return false;
             int target = interpolate(start, end, step, distance);
-            if (heights[i] > target - 2 || heights[i] < target - 26) return false;
+            if (heights[i] > target - 2 || heights[i] < target - (distance <= 3 ? 32 : 26)) return false;
             for (int y = heights[i] + 1; y <= target + 2; y++) {
                 var state = level.m_8055_(pos.m_122178_(xx, y, zz));
                 if (!state.m_60819_().m_76178_() || !(state.m_60795_() || PlotVillageLandscape.plant(state))) return false;
@@ -348,7 +349,192 @@ final class PlotVillageCleanup {
             level.m_7731_(p.m_122178_(x, y - 1, z), Blocks.f_50493_.m_49966_(), FLAGS);
             Block surface = Math.abs(roadHeight.applyAsInt(x, z) - y) <= 1 ? Blocks.f_152481_ : Blocks.f_50440_;
             level.m_7731_(p.m_122178_(x, y, z), surface.m_49966_(), FLAGS);
+            heights[index(x, z)] = y;
         }
+    }
+
+    void planRelief(IntBinaryOperator original, java.util.function.BiPredicate<Integer, Integer> allowed) {
+        // Restrict the last pass to the immediate vicinity of actual earthworks.
+        BitSet changed = new BitSet(heights.length);
+        for (int i = eligible.nextSetBit(0); i >= 0; i = eligible.nextSetBit(i + 1)) {
+            int x = minX + i % width, z = minZ + i / width;
+            int old = original.applyAsInt(x, z);
+            if (old == EMPTY || heights[i] == EMPTY || old == heights[i]) continue;
+            for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++) {
+                int j = index(x + dx, z + dz);
+                if (j >= 0 && eligible.get(j)) changed.set(j);
+            }
+        }
+        for (int i = changed.nextSetBit(0); i >= 0; i = changed.nextSetBit(i + 1)) {
+            if (!allowed.test(minX + i % width, minZ + i / width)) changed.clear(i);
+        }
+        relief = VergeRelief.plan(heights, width, changed::get);
+    }
+
+    void applyRelief(ServerLevel level, int chunkX, int chunkZ) {
+        if (relief == null) return;
+        for (int z = chunkZ; z < chunkZ + 16; z++) for (int x = chunkX; x < chunkX + 16; x++) {
+            int i = index(x, z);
+            if (relief[i] != heights[i]) repair(level, x, z, heights[i], relief[i]);
+        }
+    }
+
+    void beginFinalCheck() {
+        // A cut may have removed the only support of a previously connected fragment.
+        checkedFragments.clear();
+    }
+
+    void recheckSurface(ServerLevel level, int x, int z) {
+        int i = index(x, z);
+        if (i < 0 || !eligible.get(i)) return;
+        int y = PlotVillageLandscape.ground(level, x, z);
+        if (y < minimumSurface) return;
+        var pos = new BlockPos.MutableBlockPos();
+        for (int h = y; h >= Math.max(minimumSurface, y - 6); h--) {
+            var state = level.m_8055_(pos.m_122178_(x, h, z));
+            if (state.m_60795_() || state.m_60734_() instanceof LiquidBlock) {
+                removeColumnFragments(level, x, z);
+                return;
+            }
+            if (!terrain(state)) return;
+        }
+    }
+
+    // A natural bee nest left by a removed tree can pin the entire column to
+    // its old height. Transfer its occupants before removing the old support.
+    void lowerNest(ServerLevel level, BlockPos nest) {
+        int x = nest.m_123341_(), z = nest.m_123343_(), y = nest.m_123342_();
+        int i = index(x, z);
+        if (i < 0 || !eligible.get(i)
+                || !(level.m_7702_(nest) instanceof net.minecraft.world.level.block.entity.BeehiveBlockEntity hive))
+            return;
+        int target = VergeRelief.nestGround(y, PlotVillageLandscape.ground(level, x - 1, z),
+                PlotVillageLandscape.ground(level, x + 1, z), PlotVillageLandscape.ground(level, x, z - 1),
+                PlotVillageLandscape.ground(level, x, z + 1));
+        if (target == y - 1 || !intactBank(level, x, z, y, target)) return;
+        var p = new BlockPos.MutableBlockPos();
+        for (int h = y - 1; h >= target - 1; h--) {
+            var s = level.m_8055_(p.m_122178_(x, h, z));
+            if (!terrain(s) || s.m_60713_(COBBLE) || s.m_60713_(MOSSY_COBBLE)
+                    || s.m_60713_(Blocks.f_152481_) || level.m_7702_(p) != null) return;
+        }
+        var dst = new BlockPos(x, target + 1, z);
+        var nestState = level.m_8055_(nest);
+        var facing = nestState.m_61143_(net.minecraft.world.level.block.BeehiveBlock.f_49563_);
+        var entrance = level.m_8055_(dst.m_121945_(facing));
+        if (!entrance.m_60795_() && !PlotVillageLandscape.plant(entrance)
+                && !PlotVillageLandscape.snowLayer(entrance)) return;
+        var cover = level.m_8055_(nest.m_7494_());
+        var old = level.m_8055_(dst);
+        var occupants = hive.m_187482_();
+        if (!level.m_7731_(dst, nestState, FLAGS)) return;
+        if (!(level.m_7702_(dst) instanceof net.minecraft.world.level.block.entity.BeehiveBlockEntity moved)) {
+            level.m_7731_(dst, old, FLAGS);
+            return;
+        }
+        moved.m_142466_(occupants);
+        moved.m_6596_();
+        if (PlotVillageLandscape.snowLayer(cover))
+            level.m_7731_(nest.m_7494_(), Blocks.f_50016_.m_49966_(), FLAGS);
+        for (int h = y; h > target + 1; h--)
+            level.m_7731_(p.m_122178_(x, h, z), Blocks.f_50016_.m_49966_(), FLAGS);
+        if (PlotVillageLandscape.snowLayer(cover) && cover.m_60710_(level, dst.m_7494_()))
+            level.m_7731_(dst.m_7494_(), cover, FLAGS);
+        level.m_7731_(p.m_122178_(x, target, z), Blocks.f_50440_.m_49966_(), FLAGS);
+    }
+
+    // Read the finished banks. A single open side rules out a vertical shaft.
+    void finishPinhole(ServerLevel level, int x, int z) {
+        int i = index(x, z);
+        if (i < 0 || !eligible.get(i)) return;
+        int ground = PlotVillageLandscape.ground(level, x, z);
+        int west = PlotVillageLandscape.ground(level, x - 1, z);
+        if (west < ground + 4) return;
+        int east = PlotVillageLandscape.ground(level, x + 1, z);
+        int north = PlotVillageLandscape.ground(level, x, z - 1);
+        int south = PlotVillageLandscape.ground(level, x, z + 1);
+        int target = VergeRelief.pinhole(ground, west, east, north, south);
+        if (target == ground) return;
+        var pos = new BlockPos.MutableBlockPos();
+        int[] banks = {west, east, north, south};
+        for (int j = 0; j < SIDES.length; j++) {
+            int xx = x + SIDES[j][0], zz = z + SIDES[j][1];
+            if (!terrain(level.m_8055_(pos.m_122178_(xx, banks[j], zz)))) return;
+            if (!level.m_8055_(pos.m_122178_(xx, banks[j] + 1, zz)).m_60819_().m_76178_()) return;
+        }
+        repair(level, x, z, ground, target, true);
+    }
+
+    private void repair(ServerLevel level, int x, int z, int y, int target) {
+        repair(level, x, z, y, target, false);
+    }
+
+    private void repair(ServerLevel level, int x, int z, int y, int target, boolean enclosed) {
+        if (target - y > 32 || y - target > 20 || PlotVillageLandscape.ground(level, x, z) != y) return;
+        var pos = new BlockPos.MutableBlockPos();
+        var top = level.m_8055_(pos.m_122178_(x, y, z));
+        boolean caveFloor = enclosed && target > y
+                && VergeRelief.naturalFloor(BuiltInRegistries.f_256975_.m_7981_(top.m_60734_()).toString());
+        if ((!caveFloor && PlotVillageLandscape.protectedColumn(level, x, z, y, true)) || top.m_60713_(Blocks.f_152481_)
+                || PlotVillageLandscape.sandyGround(top)) return;
+        var cover = level.m_8055_(pos.m_122178_(x, y + 1, z));
+        if (!intactBank(level, x, z, y, target)) return;
+        // Never excavate into a hollow roof or remove support under a tree or structure.
+        for (int h = Math.min(y, target - 2); h <= Math.max(y, target) + 1; h++) {
+            var state = level.m_8055_(pos.m_122178_(x, h, z));
+            if (!state.m_60819_().m_76178_()) return;
+            if (h <= y) {
+                if (!(caveFloor && h == y) && !terrain(state) || state.m_60713_(COBBLE) || state.m_60713_(MOSSY_COBBLE)
+                        || state.m_60713_(Blocks.f_152481_)) return;
+            } else if (!(state.m_60795_() || PlotVillageLandscape.plant(state)
+                    || PlotVillageLandscape.snowLayer(state)
+                    || caveFloor && BuiltInRegistries.f_256975_.m_7981_(state.m_60734_()).toString()
+                            .equals("darkerdepths:mossy_sprouts"))) return;
+        }
+        if (target - y > 8 && !enclosed) {
+            // A narrow skylight can have a roof, but an open cliff cannot support one.
+            int banks = 0;
+            for (int[] side : SIDES) {
+                int bank = height(x + side[0], z + side[1]);
+                if (bank == EMPTY || bank < target - 8) return;
+                if (bank >= target - 2) banks++;
+            }
+            if (banks < 2) return;
+        }
+        var air = Blocks.f_50016_.m_49966_();
+        for (int h = y + 1; h > target; h--) level.m_7731_(pos.m_122178_(x, h, z), air, FLAGS);
+        for (int h = target - y > 8 ? target - 4 : y + 1; h < target; h++)
+            level.m_7731_(pos.m_122178_(x, h, z),
+                    (h < target - 2 ? Blocks.f_50069_ : Blocks.f_50493_).m_49966_(), FLAGS);
+        var surface = PlotVillageLandscape.snowpack(top) ? top : Blocks.f_50440_.m_49966_();
+        level.m_7731_(pos.m_122178_(x, target, z), surface, FLAGS);
+        if (PlotVillageLandscape.snowLayer(cover) && cover.m_60710_(level, pos.m_122178_(x, target + 1, z)))
+            level.m_7731_(pos, cover, FLAGS);
+    }
+
+    static int shelfBase(BlockGetter level, int x, int z, int high, int target) {
+        var pos = new BlockPos.MutableBlockPos();
+        return VergeRelief.supportFloor(high, target, y -> {
+            var b = level.m_8055_(pos.m_122178_(x, y, z));
+            return terrain(b) && !b.m_60713_(COBBLE) && !b.m_60713_(MOSSY_COBBLE)
+                    && !b.m_60713_(Blocks.f_152481_) && !PlotVillageLandscape.sandyGround(b);
+        }, y -> shelfGap(level.m_8055_(pos.m_122178_(x, y, z))));
+    }
+
+    static boolean shelfGap(BlockState b) {
+        return VergeRelief.openGap(b.m_60819_().m_76178_(), b.m_60795_(),
+                PlotVillageLandscape.snowLayer(b) || PlotVillageLandscape.plant(b));
+    }
+
+    static boolean intactBank(BlockGetter level, int x, int z, int y, int target) {
+        if (target >= y) return true;
+        var pos = new BlockPos.MutableBlockPos();
+        return VergeRelief.safeBank(y, target, h -> {
+            for (var side : SIDES)
+                if (!level.m_8055_(pos.m_122178_(x + side[0], h, z + side[1])).m_60819_().m_76178_())
+                    return true;
+            return false;
+        });
     }
 
     private int index(int x, int z) {

@@ -77,12 +77,33 @@ public final class ShapeVillageTemplate {
         var shape = new ShapeVillageTemplate(template);
         shape.copyCore();
         shape.buildVerge();
-        shape.stabilizeTerrain();
-        template.m_128365_("size", triple(shape.width + 2 * MARGIN, shape.height, shape.length + 2 * MARGIN));
-        template.m_128365_("blocks", shape.result);
         Path output = Path.of(args[1]);
         Files.createDirectories(output.getParent());
-        NbtIo.m_128944_(template, output.toFile());
+        if (args.length > 6) {
+            // The author edited the expanded structure in game, including the apron.
+            // Keep the sparse air mask and the exact authored block entities.
+            var edited = Path.of(args[6]);
+            var captured = NbtIo.m_128937_(edited.toFile());
+            if (!triple(shape.width + 2 * MARGIN, shape.height, shape.length + 2 * MARGIN)
+                    .equals(captured.m_128423_("size"))) throw new IllegalArgumentException("Wrong capture size");
+            shape.result.clear();
+            shape.result.addAll(captured.m_128437_("blocks", 10));
+            Files.copy(edited, output);
+        } else {
+            shape.stabilizeTerrain();
+            template.m_128365_("size", triple(shape.width + 2 * MARGIN, shape.height, shape.length + 2 * MARGIN));
+            template.m_128365_("blocks", shape.result);
+            for (var tag : template.m_128437_("entities", 10)) {
+                var entity = (CompoundTag)tag;
+                var point = entity.m_128437_("pos", 6);
+                var cell = entity.m_128437_("blockPos", 3);
+                for (int axis : new int[]{0, 2}) {
+                    point.set(axis, net.minecraft.nbt.DoubleTag.m_128500_(point.m_128772_(axis) + MARGIN));
+                    cell.set(axis, IntTag.m_128679_(cell.m_128763_(axis) + MARGIN));
+                }
+            }
+            NbtIo.m_128944_(template, output.toFile());
+        }
         writeGrid(Path.of(args[2]), shape.apron);
         writeGrid(Path.of(args[3]), shape.floors);
         writeGrid(Path.of(args[4]), shape.mine);

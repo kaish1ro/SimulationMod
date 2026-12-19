@@ -29,7 +29,7 @@ $forge = (Get-ChildItem "$lib/net/minecraftforge/forge/1.20.1-47.4.10/*universal
 $asm = @(Get-ChildItem "$lib/org/ow2/asm/*/9.8/*.jar" | ForEach-Object FullName)
 $classpath = (@($source, $srg, $forge) + $asm + $paths | Select-Object -Unique) -join ';'
 New-Item -Force -ItemType Directory -Path $classes, $build | Out-Null
-& javac -proc:none --release 17 -encoding UTF-8 -cp $classpath -d $classes "$root/PlotVillageTerrain.java" "$root/PlotVillageLandscape.java" "$root/PlotVillageSite.java" "$root/PlotVillageCleanup.java" "$root/HarmonicVerge.java" "$root/ReplayMode.java"
+& javac -proc:none --release 17 -encoding UTF-8 -cp $classpath -d $classes "$root/PlotVillageTerrain.java" "$root/PlotVillageLandscape.java" "$root/PlotVillageSite.java" "$root/PlotVillageCleanup.java" "$root/HarmonicVerge.java" "$root/ReplayMode.java" "$root/VergeSprings.java" "$root/VergeRelief.java"
 if ($LASTEXITCODE) { throw 'Terrain compilation failed' }
 & javac -proc:none --release 17 -encoding UTF-8 -cp ($asm -join ';') -d $build "$root/PatchPlotManager.java"
 if ($LASTEXITCODE) { throw 'Manager patcher compilation failed' }
@@ -45,7 +45,7 @@ $extended = "$classes/data/simulation/structures/plot_village.nbt"
 $profiles = "$classes/com/eternity/simulation/village"
 Copy-Item -LiteralPath $template -Destination "$classes/data/simulation/structures/plot_village_legacy.nbt"
 Copy-Item -LiteralPath $template -Destination "$classes/data/simulation/structures/plot_village_original.nbt"
-& java -Xmx1g -cp "$build;$classpath" ShapeVillageTemplate $template $extended "$profiles/plot-village-apron.txt" "$profiles/plot-village-floors.txt" "$profiles/plot-village-surface.txt" "$profiles/plot-village-lowest.txt"
+& java -Xmx2g -cp "$build;$classpath" ShapeVillageTemplate $template $extended "$profiles/plot-village-apron.txt" "$profiles/plot-village-floors.txt" "$profiles/plot-village-surface.txt" "$profiles/plot-village-lowest.txt" "$root/release/plot_village.nbt"
 if ($LASTEXITCODE) { throw 'Village shaping failed' }
 & java -Xmx1g -cp "$build;$classpath" SplitVillageTemplate $extended "$classes/data/simulation/structures/plot_village_extended_tiles"
 if ($LASTEXITCODE) { throw 'Extended template split failed' }
@@ -54,7 +54,12 @@ Copy-Item -LiteralPath $source -Destination $output
 & jar --update --file $output -C $classes .
 if ($LASTEXITCODE) { throw 'Jar update failed' }
 if ($Verify) {
-    & javac -proc:none --release 17 -encoding UTF-8 -cp "$classes;$classpath" -d $build "$root/VerifyPlotJar.java" "$root/HarmonicVergeTest.java" "$root/NaturalVergeTest.java" "$root/ReplayStateTest.java"
+    foreach ($file in @($template, $extended)) {
+        $tiles = if ($file -eq $extended) { 'plot_village_extended_tiles' } else { 'plot_village_tiles' }
+        & node "$root/verify-mine.mjs" $file "$classes/data/simulation/structures/$tiles"
+        if ($LASTEXITCODE) { throw 'Mine structure verification failed' }
+    }
+    & javac -proc:none --release 17 -encoding UTF-8 -cp "$classes;$classpath" -d $build "$root/VerifyPlotJar.java" "$root/HarmonicVergeTest.java" "$root/NaturalVergeTest.java" "$root/ReplayStateTest.java" "$root/VergeSpringsTest.java" "$root/VergeReliefTest.java" "$root/VergeShelfTest.java"
     if ($LASTEXITCODE) { throw 'Verifier compilation failed' }
     foreach ($test in @('HarmonicVergeTest','NaturalVergeTest')) {
         & java -Xverify:all -cp "$build;$output" "com.eternity.simulation.village.$test"
@@ -64,6 +69,12 @@ if ($Verify) {
         Select-Object -Unique) -join ';'
     & java -Xverify:all -cp $runtimeClasspath VerifyPlotJar $output $template
     if ($LASTEXITCODE) { throw 'Jar verification failed' }
+    & java -Xverify:all -cp $runtimeClasspath com.eternity.simulation.village.VergeReliefTest
+    if ($LASTEXITCODE) { throw 'Relief test failed.' }
+    & java -Xverify:all -cp $runtimeClasspath com.eternity.simulation.village.VergeShelfTest
+    if ($LASTEXITCODE) { throw 'Shelf test failed.' }
+    & java -Xverify:all -cp $runtimeClasspath com.eternity.simulation.village.VergeSpringsTest
+    if ($LASTEXITCODE) { throw 'Spring test failed.' }
     & java -Xverify:all -cp $runtimeClasspath com.eternity.simulation.village.ReplayStateTest
     if ($LASTEXITCODE) { throw 'Replay state test failed.' }
     & node "$root/verify-routes.mjs" $template

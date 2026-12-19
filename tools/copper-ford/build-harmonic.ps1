@@ -7,8 +7,8 @@ $root = $PSScriptRoot
 $mc = (Resolve-Path -LiteralPath $MinecraftDirectory).Path
 $lib = Join-Path $mc 'libraries'
 $base = Join-Path $root 'release/simulation-0.1.0.jar'
-if ((Get-FileHash -LiteralPath $base).Hash -ne '777280F0429DEDA51A0CA28C71719EE5D02ED9C87719993AF7C76A8E56158541') {
-    throw 'Expected the original pinned Copper Ford v21 release JAR.'
+if ((Get-FileHash -LiteralPath $base).Hash -ne '4C64AAD70F958A0B62CD55D57F06C25E0B2E0DEA5ADFE409927EECA73ECE268A') {
+    throw 'Expected the Copper Ford release with the expanded mine.'
 }
 $build = Join-Path $root ('build/harmonic-' + [guid]::NewGuid().ToString('N'))
 $classes = Join-Path $build 'classes'
@@ -32,9 +32,9 @@ $cp = (@($base) + $deps | Select-Object -Unique) -join ';'
 $javac = Join-Path $Jdk 'bin/javac.exe'
 $java = Join-Path $Jdk 'bin/java.exe'
 $jar = Join-Path $Jdk 'bin/jar.exe'
-& $javac -proc:none --release 17 -encoding UTF-8 -cp $cp -d $classes "$root/PlotVillageTerrain.java" "$root/HarmonicVerge.java" "$root/ReplayMode.java"
+& $javac -proc:none --release 17 -encoding UTF-8 -cp $cp -d $classes "$root/PlotVillageTerrain.java" "$root/HarmonicVerge.java" "$root/ReplayMode.java" "$root/VergeSprings.java" "$root/VergeRelief.java" "$root/PlotVillageCleanup.java"
 if ($LASTEXITCODE) { throw 'Terrain compilation failed.' }
-& $javac -proc:none --release 17 -encoding UTF-8 -cp "$classes;$cp" -d $tests "$root/HarmonicVergeTest.java" "$root/NaturalVergeTest.java" "$root/VerifyPlotJar.java" "$root/ReplayStateTest.java"
+& $javac -proc:none --release 17 -encoding UTF-8 -cp "$classes;$cp" -d $tests "$root/HarmonicVergeTest.java" "$root/NaturalVergeTest.java" "$root/VerifyPlotJar.java" "$root/ReplayStateTest.java" "$root/VergeSpringsTest.java" "$root/VergeReliefTest.java" "$root/VergeShelfTest.java"
 if ($LASTEXITCODE) { throw 'Verifier compilation failed.' }
 & $java -Xverify:all -cp "$tests;$classes" com.eternity.simulation.village.HarmonicVergeTest
 if ($LASTEXITCODE) { throw 'Solver test failed.' }
@@ -46,8 +46,16 @@ if ($LASTEXITCODE) { throw 'Jar update failed.' }
 if ($LASTEXITCODE) { throw 'Apron boundary test failed.' }
 $runtime = (@($tests,$output) + $deps + @("$mc/versions/1.20.1/1.20.1.jar") | Select-Object -Unique) -join ';'
 $template = Join-Path $root '../../src/main/resources/data/simulation/structures/plot_village.nbt'
+& node "$root/verify-mine.mjs" "$root/release/plot_village.nbt"
+if ($LASTEXITCODE) { throw 'Mine structure verification failed.' }
 & $java -Xverify:all -cp $runtime VerifyPlotJar $output $template
 if ($LASTEXITCODE) { throw 'Copper Ford verifier failed.' }
+& $java -Xverify:all -cp $runtime com.eternity.simulation.village.VergeReliefTest
+if ($LASTEXITCODE) { throw 'Relief test failed.' }
+& $java -Xverify:all -cp $runtime com.eternity.simulation.village.VergeShelfTest
+if ($LASTEXITCODE) { throw 'Shelf test failed.' }
+& $java -Xverify:all -cp $runtime com.eternity.simulation.village.VergeSpringsTest
+if ($LASTEXITCODE) { throw 'Spring test failed.' }
 & $java -Xverify:all -cp $runtime com.eternity.simulation.village.ReplayStateTest
 if ($LASTEXITCODE) { throw 'Replay state test failed.' }
 & node "$root/verify-routes.mjs" $template

@@ -1,0 +1,30 @@
+modLoader="javafml"
+loaderVersion="[47,48)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="copperweaver"
+version="0.1.0"
+displayName="Copper Ford — Медный ткач"
+description="Птицеед в шахте Медного Брода. Первый этап без атак."
+
+[[dependencies.copperweaver]]
+modId="forge"
+mandatory=true
+versionRange="[47.4.10,48)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.copperweaver]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1]"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.copperweaver]]
+modId="simulation"
+mandatory=true
+versionRange="[0.1.0,)"
+ordering="AFTER"
+side="BOTH"

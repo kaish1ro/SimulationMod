@@ -1,0 +1,36 @@
+param(
+    [string]$MinecraftDirectory = (Join-Path $env:APPDATA '.minecraft'),
+    [string]$Simulation = "$PSScriptRoot/../copper-ford/release/simulation-0.1.0.jar"
+)
+$ErrorActionPreference='Stop'
+$root=$PSScriptRoot
+$lib=Join-Path $MinecraftDirectory 'libraries'
+$paths=foreach($version in '1.20.1','1.20.1-forge-47.4.10'){
+    $meta=Get-Content -Raw "$MinecraftDirectory/versions/$version/$version.json" | ConvertFrom-Json
+    foreach($artifact in $meta.libraries.downloads.artifact.path){
+        if($artifact -and (Test-Path "$lib/$artifact")){Join-Path $lib $artifact}
+    }
+}
+$srg=(Get-ChildItem "$lib/net/minecraft/client/1.20.1-*/*srg.jar").FullName
+$forge=(Get-ChildItem "$lib/net/minecraftforge/*/1.20.1-47.4.10/*.jar").FullName
+$classpath=(@((Resolve-Path $Simulation).Path,$srg)+$forge+$paths|Select-Object -Unique) -join ';'
+$build=Join-Path $root "build/$([guid]::NewGuid().ToString('N'))"
+$classes=Join-Path $build 'classes'
+New-Item -ItemType Directory -Force -Path $classes,"$root/release"|Out-Null
+$files='Anatomy','Chamber','Goliath','CopperWeaver','WeaverRenderer' | ForEach-Object {"$root/$_.java"}
+& javac -proc:none --release 17 -encoding UTF-8 -cp $classpath -d $classes $files
+if($LASTEXITCODE){throw 'Weaver compile failed'}
+& javac -proc:none --release 17 -encoding UTF-8 -cp $classes -d $build "$root/WeaverTest.java" "$root/BoundsTest.java" "$root/Hide.java"
+if($LASTEXITCODE){throw 'Test compile failed'}
+& java -cp "$build;$classes" copperweaver.WeaverTest
+if($LASTEXITCODE){throw 'Weaver tests failed'}
+& java -cp "$build;$classes;$classpath" copperweaver.BoundsTest
+if($LASTEXITCODE){throw 'Bounds test failed'}
+& java -cp $build Hide "$classes/assets/copperweaver/textures/entity/goliath.png"
+if($LASTEXITCODE){throw 'Texture build failed'}
+& node "$root/../copper-ford/verify-mine.mjs" "$root/../copper-ford/release/plot_village.nbt"
+if($LASTEXITCODE){throw 'Check the arena template'}
+$output="$root/release/copperweaver-0.1.0.jar"
+& jar --create --file $output -C $classes . -C "$root/resources" .
+if($LASTEXITCODE){throw 'Weaver JAR failed'}
+Get-FileHash $output

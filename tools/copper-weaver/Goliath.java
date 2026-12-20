@@ -19,9 +19,12 @@ public final class Goliath extends Mob {
     private static final EntityDataAccessor<Integer> ACTION=SynchedEntityData.m_135353_(Goliath.class,EntityDataSerializers.f_135028_);
     private static final EntityDataAccessor<Integer> START=SynchedEntityData.m_135353_(Goliath.class,EntityDataSerializers.f_135028_);
     private static final EntityDataAccessor<Boolean> FLOOR=SynchedEntityData.m_135353_(Goliath.class,EntityDataSerializers.f_135035_);
+    private static final EntityDataAccessor<Float> FACING=SynchedEntityData.m_135353_(Goliath.class,EntityDataSerializers.f_135029_);
+    float attackYaw(){return f_19804_.m_135370_(FACING);}
     final Fight fight=new Fight(this);
     @Override protected void m_8097_(){
         super.m_8097_();
+        f_19804_.m_135372_(FACING,90f);
         f_19804_.m_135372_(ACTION,0);
         f_19804_.m_135372_(START,0);
         f_19804_.m_135372_(FLOOR,false);
@@ -83,6 +86,8 @@ public final class Goliath extends Mob {
         super.m_8119_();
         if(m_9236_().m_5776_())return;
         fight.tick();
+        // Vanilla mob rotation can still point along the last saved heading on re-entry.
+        f_19804_.m_135381_(FACING,m_146908_());
         if(tracking.isEmpty())return;
         bar.m_142711_(Math.min(1,Math.max(0,m_21223_()/m_21233_())));
         for(var p:tracking) {

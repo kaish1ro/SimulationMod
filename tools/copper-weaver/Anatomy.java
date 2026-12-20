@@ -18,10 +18,19 @@ final class Anatomy {
     private static final int BLACK=0x241c22, BARK=0x483338, HAIR=0x66463b,
             RUST=0xa2552c, COPPER=0xdc8942, SILK=0xffd498;
     private static final V X=new V(1,0,0),Y=new V(0,1,0);
-    private final Mesh mesh;
+    private Mesh mesh;
     private boolean small;
-    private double stride,fold,bite,crouch;
-    private Anatomy(Mesh mesh){this.mesh=mesh;}
+    private Rig rig;
+    private double cp,sp,cr,sr,cs,ss;
+    private V rotate(V p){
+        double x=p.x*cp-p.y*sp, y=p.x*sp+p.y*cp;
+        double z=p.z*cr+y*sr;
+        return new V(x*cs-z*ss,y*cr-p.z*sr,z*cs+x*ss);
+    }
+    private V mounted(V p){
+        return rotate(p.plus(Y.times(1.25))).minus(Y.times(1.25)).plus(rig.offset);
+    }
+    Anatomy(Mesh mesh){this.mesh=mesh;}
 
     // Octagonal cross sections give the limbs a flat, pixel-textured bevel.
     private static final double[] COS={1,.7071,0,-.7071,-1,-.7071,0,.7071};
@@ -39,12 +48,12 @@ final class Anatomy {
             start=next;end=far;
         }
     }
-    private void limb(V a,V b,double ra,double rb,int color) {
+    void limb(V a,V b,double ra,double rb,int color) {
         V axis=b.minus(a).unit();
         V r=axis.cross(Math.abs(axis.y)>.92?X:Y).unit();
         tube(a,b,r,axis.cross(r),ra,rb,color,false);
     }
-    private void oval(V center,double length,double depth,double width,int color,boolean eye) {
+    void oval(V center,double length,double depth,double width,int color,boolean eye) {
         V r=new V(0,depth,0),s=new V(0,0,width);
         double[] sections={-1,-.81,-.38,.22,.7,1};
         double[] sizes={.002,.66,.96,1,.79,.002};
@@ -61,26 +70,34 @@ final class Anatomy {
         {-.25, .46,2.11, 1.05,2.84, 1.36,3.08},
         { .01,1.43,1.80, 2.56,2.22, 3.03,2.47}
     };
-    private void leg(int i,int side,double t,double breath) {
+    static V toe(int j){
+        double[] a=LEGS[j%4];
+        return new V(a[5]+(j%4<2?-.14:.14),0,(j<4?-1:1)*(a[6]+.04));
+    }
+    private void leg(int i,int side,double t) {
         double[] a=LEGS[i];
-        double shift=.027*Math.sin(t*.059+side*1.4+i*1.92);
-        V hip=new V(a[0],-1.24+breath,side*.35);
-        V knee=new V(a[1]+shift,-1.88+shift+.06*(i%2),side*a[2]);
+        V root=new V(a[0],-1.24,side*.35);
+        V high=new V(a[1],-1.88+.06*(i%2),side*a[2]);
+        V low=new V(a[3],-.62,side*a[4]);
+        V hip=mounted(root);
+        V tip=rig.feet[i+(side<0?0:4)];
+        V foot=tip.plus(new V(i<2?.14:-.14,-.083,-side*.04));
+        double flex=.055*Math.sin(.19*t+i*1.8+side)+.12*rig.fold;
+        V ankle=foot.plus(new V(a[3]-a[5],-.537+flex,side*(a[4]-a[6])));
+        // Intersect two spheres in the leg's bend plane. A little compliance near
+        // full extension prevents knee flips while a claw is still in stance.
+        V span=ankle.minus(hip);
+        double d=Math.max(.001,span.length());
+        V axis=span.times(1/d);
+        V pole=new V((i-1.5)*.095,-1,side*(.12+.085*rig.brace+flex));
+        V up=axis.cross(pole).cross(axis);
+        up=up.length()<1e-6?X:up.unit();
+        double upper=high.minus(root).length(),lower=low.minus(high).length();
+        double along=Math.max(.22*d,Math.min(.78*d,(upper*upper-lower*lower+d*d)/(2*d)));
+        double bend=Math.sqrt(Math.max(.12,upper*upper-along*along));
+        V knee=hip.plus(axis.times(along)).plus(up.times(bend));
+        knee=new V(knee.x,Math.max(-2.17,knee.y),knee.z);
         V coxa=hip.toward(knee,.31).plus(new V(0,.1,0));
-        V ankle=new V(a[3],-.62+shift,side*a[4]);
-        V foot=new V(a[5],-.083,side*a[6]);
-        if(stride>0 || fold>0 || bite>0 || crouch>0 || small){
-            // Opposing tetrapods alternate; the planted half moves back under the body.
-            double phase=t*(small?.75:.45)+Math.PI*(i+(side==1?1:0));
-            double lift=Math.max(0,Math.sin(phase))*stride;
-            double step=.46*Math.cos(phase)*stride;
-            double reach=1-.29*fold-.08*crouch;
-            double rake=i==0?bite:0;
-            knee=knee.plus(new V(.26*step-.25*rake,.38*crouch-.2*lift,-side*.28*fold));
-            ankle=new V(ankle.x*reach+.7*step-.43*rake,ankle.y-.19*lift-.42*fold-.48*rake,ankle.z*reach);
-            foot=new V(foot.x*reach+step-.45*rake,foot.y-.34*lift-.83*fold-.74*rake,foot.z*reach);
-        }
-        V tip=foot.plus(new V(i<2?-.14:.14,.083,side*.04));
         limb(hip,coxa,.20,.22,BLACK);
         joint(coxa,.215,BARK);
         V band=coxa.toward(knee,.76);
@@ -101,10 +118,18 @@ final class Anatomy {
                  base.plus(new V((i<2?-.12:.12),-.18,side*(.20-.012*j))),.033,.003,HAIR);
         }
     }
-    private void body(double t) {
-        double breath=.036*Math.sin(t*.081)+crouch*.34-fold*.08+stride*.045*Math.sin(t*.9);
-        double y=-1.25+breath;
-        for(int side:new int[]{-1,1})for(int i=0;i<4;i++)leg(i,side,t,breath);
+    private void body(Rig pose) {
+        rig=pose;small=rig.small;
+        double t=rig.time;
+        cp=Math.cos(rig.pitch);sp=Math.sin(rig.pitch);
+        cr=Math.cos(rig.roll);sr=Math.sin(rig.roll);
+        cs=Math.cos(rig.scan);ss=Math.sin(rig.scan);
+        for(int side:new int[]{-1,1})for(int i=0;i<4;i++)leg(i,side,t);
+        Mesh out=mesh;
+        mesh=(p,n,u,v,c,e)->out.vertex(mounted(p),rotate(n),u,v,c,e);
+        double breath=.054*Math.sin(t*.113-.8)-.21*rig.pulse-.065*rig.charge;
+        double y=-1.25;
+        double bite=rig.snap;
         // Distinct abdomen, pedicel and broad prosoma.
         oval(new V(1.05,y+.08,0),1.11,.74-breath*.55,.89-breath*.52,BARK,false);
         oval(new V(.13,y,0),.4,.35,.38,BLACK,false);
@@ -121,24 +146,25 @@ final class Anatomy {
                 limb(base,elbow,.063,.084,i==1?COPPER:RUST);
                 limb(elbow,end,.084,.028,i==1?COPPER:RUST);
             }
-            limb(new V(1.86,y+.06,s*.17),new V(2.34,y+.14,s*.24),.135,.032,BLACK);
+            limb(new V(1.86,y+.06,s*.17),new V(2.34,y+.14+breath,s*(.24+.09*rig.pulse)),.135,.032,BLACK);
             for(int i=0;i<3;i++){
                 V a=new V(-.94+.307*i,y-.47,s*.32);
                 limb(a,a.plus(new V(.16,.20,s*.30)),.055,.086,RUST);
             }
             // Pedipalps flex independently of the fixed legs.
-            double twitch=.05*Math.sin(.14*t+s)*Math.pow(Math.cos(.026*t),8);
-            V palp=new V(-1.59,y-.32+twitch,s*.91);
+            double twitch=.12*Math.sin(.49*t+s*2)*Math.pow(Math.cos(.061*t+s),6)+.04*Math.sin(.17*t+s);
+            double gather=rig.charge*(.7+.3*Math.sin(t*1.8+s));
+            V palp=new V(-1.59-.26*bite,y-.32+twitch-.24*rig.gape,s*(.91+.25*rig.gape-.39*gather));
             limb(new V(-.92,y,s*.45),palp,.131,.113,BARK);
             joint(palp,.123,COPPER);
-            V pad=new V(-1.99+twitch,y+.09,s*.79);
+            V pad=new V(-1.99+twitch-.32*bite,y+.09+.09*Math.cos(t*.41+s)-.14*rig.gape,s*(.79+.37*rig.gape-.86*gather));
             limb(palp,pad,.113,.076,BLACK);
             joint(pad,.092,HAIR);
-            V jaw=new V(-1.32-.15*bite,y-.02,s*(.19+.085*bite));
+            V jaw=new V(-1.32-.15*bite,y-.02,s*(.19+.14*rig.gape));
             oval(jaw,.342,.275,.20,BARK,false);
-            V fang=jaw.plus(new V(-.48,.05,0));
+            V fang=jaw.plus(new V(-.48-.09*bite,.05-.11*rig.gape,s*.19*rig.gape));
             limb(jaw.plus(new V(-.23,0,0)),fang,.126,.078,COPPER);
-            limb(fang,fang.plus(new V(-.14,.18,-s*.08)),.08,0,SILK);
+            limb(fang,fang.plus(new V(-.14-.07*bite,.18+.11*bite,-s*(.08+.06*bite))),.08,0,SILK);
             // A row of eyes on the front of the carapace, aimed down the gallery.
             for(int i=0;i<(small?1:4);i++){
                 V p=switch(i){
@@ -154,11 +180,33 @@ final class Anatomy {
                 oval(eye.plus(new V(-.69*size,-.35*size,0)),size*.47,size*.47,size*.47,0xffe387,true);
             }
         }
+        if(rig.charge>.02){
+            V knot=new V(-2.02,y+.03,0);
+            double size=.205*rig.charge;
+            oval(knot,size,size,size,0xfff6df,true);
+            for(int i=0;i<6;i++){
+                double a=i*Math.PI/3+t*.74;
+                V thread=knot.plus(new V(-.1,size*1.55*Math.cos(a),size*1.55*Math.sin(a)));
+                limb(thread,knot.plus(new V(.25,0,(i%2==0?.46:-.46))),.02,.008,0xfff9ea);
+            }
+        }
     }
-    static void draw(double ticks,Mesh mesh){new Anatomy(mesh).body(ticks);}
+    static void live(Rig pose,Mesh mesh){new Anatomy(mesh).body(pose);}
+    static void draw(double ticks,Mesh mesh){
+        Rig pose=new Rig(false,0);
+        pose.update(Combat.Action.REST,ticks,0,Rig.ZERO,Math.PI/2,false,0,0,(o,p)->p);
+        live(pose,mesh);
+    }
+    // Stateless pose samples used by the mesh checks.
     static void animated(double ticks,Mesh mesh,boolean small,double stride,double fold,double bite,double crouch){
-        var body=new Anatomy(mesh);
-        body.small=small;body.stride=stride;body.fold=fold;body.bite=bite;body.crouch=crouch;
-        body.body(ticks);
+        Rig pose=new Rig(small,0);
+        pose.time=ticks;pose.fold=fold;pose.snap=bite;pose.brace=crouch;
+        pose.offset=new V(-.54*bite,.39*crouch+.04*Math.sin(ticks*.1),.09*stride);
+        for(int j=0;j<8;j++){
+            double phase=ticks*.61+j*Math.PI+(j>=4?Math.PI:0);
+            pose.feet[j]=toe(j).times(1-.32*fold).plus(new V(.53*stride*Math.cos(phase),
+                    -.97*fold-.43*stride*Math.max(0,Math.sin(phase)),0));
+        }
+        live(pose,mesh);
     }
 }

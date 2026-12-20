@@ -6,6 +6,10 @@ import net.minecraft.client.renderer.entity.*;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.*;
+import copperweaver.Anatomy.V;
+import java.util.WeakHashMap;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -17,34 +21,46 @@ public final class WeaverRenderer<T extends Mob> extends EntityRenderer<T> {
     @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers event){
         event.registerEntityRenderer(CopperWeaver.TYPE.get(),WeaverRenderer<Goliath>::new);
         event.registerEntityRenderer(CopperWeaver.YOUNG.get(),WeaverRenderer<Broodling>::new);
-        event.registerEntityRenderer(CopperWeaver.SILK.get(),ctx->new ThrownItemRenderer<Silk>(ctx,1.7f,true));
+        event.registerEntityRenderer(CopperWeaver.SILK.get(),SilkRenderer::new);
     }
     public WeaverRenderer(EntityRendererProvider.Context context){super(context);}
     @Override public ResourceLocation m_5478_(T spider){return HIDE;}
-    private static double ramp(double t){return Math.max(0,Math.min(1,t));}
+    private final WeakHashMap<Mob,Rig> poses=new WeakHashMap<>();
+    private static V vector(Vec3 v){return new V(v.f_82479_,v.f_82480_,v.f_82481_);}
+    private static Vec3 point(V v){return new Vec3(v.x(),v.y(),v.z());}
+    private static BlockHitResult trace(Mob spider,V from,V to){
+        return spider.m_9236_().m_45547_(new ClipContext(point(from),point(to),
+                ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,spider));
+    }
+    private static V place(Mob spider,V origin,V target,double scale){
+        V lift=new V(0,scale*1.12,0);
+        var wall=trace(spider,origin.plus(lift),target.plus(lift));
+        if(wall.m_6662_()!=HitResult.Type.MISS){
+            V limit=vector(wall.m_82450_()).minus(lift);
+            target=limit.toward(origin,.055);
+        }
+        var floor=trace(spider,target.plus(lift),target.minus(lift));
+        return floor.m_6662_()==HitResult.Type.MISS?target:vector(floor.m_82450_());
+    }
     @Override public void m_7392_(T spider,float yaw,float partial,PoseStack stack,MultiBufferSource buffers,int light){
         Goliath g=spider instanceof Goliath giant?giant:null;
         boolean small=g==null;
-        var state=small?Combat.Action.CHASE:g.action();
-        double age=small?0:g.age()+partial;
-        double flip=small || g.onFloor()?1:switch(state){
-            case REST -> 0;
-            case DROP -> ramp((age-8)/11);
-            case RETURN -> 1-ramp((age-2)/12);
-            default -> 1;
-        };
-        double fold=state==Combat.Action.AIR?.85:Math.sin(Math.PI*flip);
-        double bite=state==Combat.Action.BITE?Math.sin(Math.PI*ramp(age/12)):0;
-        double crouch=switch(state){
-            case LEAP -> ramp(age/13);
-            case BROOD -> .55*Math.abs(Math.sin(age*.38));
-            case WEB -> .36*ramp(age/10);
-            case RECOVER -> .33*(1-ramp(age/6));
-            default -> 0;
-        };
-        double stride=state==Combat.Action.CHASE?1:0;
-        double scale=small?.225:1;
-        double heading=Math.toRadians(state==Combat.Action.REST?90:yaw);
+        Combat.Action state;
+        double age;
+        if(small){
+            double strike=((Broodling)spider).strikeAge(partial);
+            state=strike<2?Combat.Action.BITE:strike<6?Combat.Action.RECOVER:Combat.Action.CHASE;
+            age=strike<2?strike*4.5:(strike-2)*1.75;
+        }else{
+            state=g.action();
+            age=g.age()+partial;
+        }
+        Rig rig=poses.computeIfAbsent(spider,m->new Rig(small,m.m_19879_()));
+        double scale=rig.scale;
+        rig.update(state,spider.f_19797_+(double)partial,age,vector(spider.m_20318_(partial)),
+                Math.toRadians(small?((Broodling)spider).attackYaw():g.attackYaw()),small || g.onFloor(),Math.max(0,spider.f_20916_-partial),
+                spider.f_20919_>0?spider.f_20919_+partial:0,(origin,target)->place(spider,origin,target,scale));
+        double heading=rig.heading,flip=rig.flip;
         double sin=Math.sin(heading),cos=Math.cos(heading);
         double roll=Math.PI*flip,r=Math.cos(roll),s=Math.sin(roll);
         double h=Chamber.HEIGHT*.5;
@@ -54,14 +70,35 @@ public final class WeaverRenderer<T extends Mob> extends EntityRenderer<T> {
         int shellLight=(light & 0xffff0000) | Math.max(light & 0xffff,11<<4);
         var vertices=buffers.m_6299_(RenderType.m_110458_(HIDE));
         int overlay=OverlayTexture.m_118090_(0,spider.f_20916_>0 || spider.f_20919_>0);
-        Anatomy.animated(spider.f_19797_+partial,(p,n,u,v,tint,eye)->{
+        Anatomy.live(rig,(p,n,u,v,tint,eye)->{
             double z=(p.y()+h)*s+p.z()*r, nz=n.y()*s+n.z()*r;
             double y=h+(p.y()+h)*r-p.z()*s;
             vertices.m_252986_(matrix.m_252922_(),(float)((p.x()*sin+z*cos)*scale),(float)(y*scale),(float)((z*sin-p.x()*cos)*scale))
                 .m_6122_(tint>>16,(tint>>8)&255,tint&255,255)
                 .m_7421_(eye?.95f:u,eye?.05f:v).m_86008_(overlay).m_85969_(eye?0xf000f0:shellLight)
                 .m_252939_(matrix.m_252943_(),(float)(n.x()*sin+nz*cos),(float)(n.y()*r-n.z()*s),(float)(nz*sin-n.x()*cos)).m_5752_();
-        },small,stride,fold,bite,crouch);
+        });
         super.m_7392_(spider,yaw,partial,stack,buffers,light);
+    }
+    private static final class SilkRenderer extends EntityRenderer<Silk> {
+        SilkRenderer(EntityRendererProvider.Context context){super(context);}
+        @Override public ResourceLocation m_5478_(Silk silk){return HIDE;}
+        @Override public void m_7392_(Silk silk,float yaw,float partial,PoseStack stack,MultiBufferSource buffers,int light){
+            V speed=vector(silk.m_20184_());
+            V axis=speed.length()<.0001?new V(1,0,0):speed.unit();
+            V right=axis.cross(Math.abs(axis.y())>.98?new V(1,0,0):new V(0,1,0)).unit();
+            V up=right.cross(axis);
+            var matrix=stack.m_85850_();
+            var vertices=buffers.m_6299_(RenderType.m_110458_(HIDE));
+            Web.draw(silk.f_19797_+partial,(p,n,u,v,tint,eye)->{
+                V pt=axis.times(p.x()).plus(up.times(p.y())).plus(right.times(p.z()));
+                V normal=axis.times(n.x()).plus(up.times(n.y())).plus(right.times(n.z()));
+                vertices.m_252986_(matrix.m_252922_(),(float)pt.x(),(float)pt.y(),(float)pt.z())
+                    .m_6122_(tint>>16,(tint>>8)&255,tint&255,255)
+                    .m_7421_(u,v).m_86008_(OverlayTexture.m_118090_(0,false)).m_85969_(0xf000f0)
+                    .m_252939_(matrix.m_252943_(),(float)normal.x(),(float)normal.y(),(float)normal.z()).m_5752_();
+            });
+            super.m_7392_(silk,yaw,partial,stack,buffers,light);
+        }
     }
 }

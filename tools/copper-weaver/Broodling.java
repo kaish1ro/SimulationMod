@@ -1,6 +1,7 @@
 package copperweaver;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.network.syncher.*;
 import net.minecraft.sounds.*;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
@@ -9,8 +10,21 @@ import net.minecraft.world.phys.Vec3;
 
 // Temporary, owner-bound summons. No ambient spawn, loot or persistence.
 public final class Broodling extends Mob {
+    private static final EntityDataAccessor<Float> FACING=SynchedEntityData.m_135353_(Broodling.class,EntityDataSerializers.f_135029_);
+    @Override protected void m_8097_(){
+        super.m_8097_();
+        f_19804_.m_135372_(FACING,90f);
+    }
+    float attackYaw(){return f_19804_.m_135370_(FACING);}
     Goliath mother;
     private int nextBite=14;
+    private static final byte STRIKE=71;
+    private int strikeTime=-100;
+    @Override public void m_7822_(byte event){
+        if(event==STRIKE)strikeTime=f_19797_;
+        else super.m_7822_(event);
+    }
+    double strikeAge(float partial){return f_19797_-strikeTime+partial;}
 
     public Broodling(EntityType<? extends Broodling> type,Level level){
         super(type,level);
@@ -29,12 +43,14 @@ public final class Broodling extends Mob {
         Vec3 to=p.m_20182_().m_82546_(m_20182_());
         double dist=to.m_165924_();
         m_146922_(Fight.bearing(to));
+        f_19804_.m_135381_(FACING,m_146908_());
         if(dist>1.0){
             double speed=.145/dist;
             m_6478_(MoverType.SELF,new Vec3(to.f_82479_*speed,0,to.f_82481_*speed));
         }
         if(dist<=1.35 && Math.abs(to.f_82480_)<1.6 && f_19797_>=nextBite && m_142582_(p)){
             nextBite=f_19797_+28;
+            m_9236_().m_7605_(this,STRIKE);
             m_5496_(SoundEvents.f_12432_,.45f,1.65f);
             p.m_6469_(m_269291_().m_269333_(this),2);
         }

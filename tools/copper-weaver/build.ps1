@@ -17,11 +17,17 @@ $classpath=(@((Resolve-Path $Simulation).Path,$srg)+$forge+$paths|Select-Object 
 $build=Join-Path $root "build/$([guid]::NewGuid().ToString('N'))"
 $classes=Join-Path $build 'classes'
 New-Item -ItemType Directory -Force -Path $classes,"$root/release"|Out-Null
-$files='Anatomy','Rig','Web','Chamber','Goliath','CopperWeaver','WeaverRenderer','Combat','Fight','Silk','Broodling' | ForEach-Object {"$root/$_.java"}
+$files='Anatomy','Suspension','Rig','Web','Chamber','Goliath','CopperWeaver','WeaverRenderer','Combat','Fight','Silk','Broodling' | ForEach-Object {"$root/$_.java"}
 & javac -proc:none --release 17 -encoding UTF-8 -cp $classpath -d $classes $files
 if($LASTEXITCODE){throw 'Weaver compile failed'}
-& javac -proc:none --release 17 -encoding UTF-8 -cp $classes -d $build "$root/WeaverTest.java" "$root/BoundsTest.java" "$root/Hide.java" "$root/CombatTest.java" "$root/MotionTest.java" "$root/TacticsTest.java" "$root/RigTest.java" "$root/TransitionsTest.java" "$root/ContactTest.java" "$root/PaceTest.java" "$root/FacingTest.java"
+& javac -proc:none --release 17 -encoding UTF-8 -cp $classes -d $build "$root/WeaverTest.java" "$root/BoundsTest.java" "$root/Hide.java" "$root/CombatTest.java" "$root/MotionTest.java" "$root/TacticsTest.java" "$root/RigTest.java" "$root/TransitionsTest.java" "$root/ContactTest.java" "$root/PaceTest.java" "$root/FacingTest.java" "$root/SuspensionTest.java" "$root/DetailTest.java" "$root/ReleaseTest.java" "$root/AnchorTest.java"
 if($LASTEXITCODE){throw 'Test compile failed'}
+& javac -proc:none --release 17 -encoding UTF-8 -cp "$build;$classes" -d $build "$root/SnareTest.java" "$root/OverlapTest.java"
+if($LASTEXITCODE){throw 'Snare test compile failed'}
+& java -cp "$build;$classes" copperweaver.OverlapTest
+if($LASTEXITCODE){throw 'Overlapping target test failed'}
+& java -cp "$build;$classes;$classpath" copperweaver.SnareTest
+if($LASTEXITCODE){throw 'Snare test failed'}
 & java -cp "$build;$classes" copperweaver.CombatTest
 if($LASTEXITCODE){throw 'Combat test failed'}
 & java -cp "$build;$classes" copperweaver.RigTest
@@ -42,11 +48,19 @@ if($LASTEXITCODE){throw 'Facing test failed'}
 if($LASTEXITCODE){throw 'Contact test failed'}
 & java -cp "$build;$classes;$classpath" copperweaver.BoundsTest
 if($LASTEXITCODE){throw 'Bounds test failed'}
-& java -cp $build Hide "$classes/assets/copperweaver/textures/entity/goliath.png"
+& java -cp "$build;$classes;$classpath" copperweaver.AnchorTest
+if($LASTEXITCODE){throw 'Attachment test failed'}
+& java -cp "$build;$classes" copperweaver.ReleaseTest
+if($LASTEXITCODE){throw 'Release test failed'}
+& java -cp "$build;$classes" copperweaver.SuspensionTest
+if($LASTEXITCODE){throw 'Suspension test failed'}
+& java -cp $build Hide "$classes/assets/copperweaver/textures/entity/goliath.png" "$classes/assets/copperweaver/textures/item/weaver_fang.png"
 if($LASTEXITCODE){throw 'Texture build failed'}
 & node "$root/../copper-ford/verify-mine.mjs" "$root/../copper-ford/release/plot_village.nbt"
 if($LASTEXITCODE){throw 'Check the arena template'}
-$output="$root/release/copperweaver-0.3.0.jar"
+& java -cp "$build;$classes;$root/resources" copperweaver.DetailTest
+if($LASTEXITCODE){throw 'Texture or loot test failed'}
+$output="$root/release/copperweaver-0.4.0.jar"
 & jar --create --file $output -C $classes . -C "$root/resources" .
 if($LASTEXITCODE){throw 'Weaver JAR failed'}
 Get-FileHash $output

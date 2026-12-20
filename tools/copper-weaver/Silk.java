@@ -27,13 +27,23 @@ public final class Silk extends ThrowableItemProjectile {
     }
     @Override public void m_8119_(){
         if(m_9236_() instanceof ServerLevel level){
-            if(f_19797_>45 || !(m_19749_() instanceof Goliath boss) || !boss.m_6084_()
+            if(!(m_19749_() instanceof Goliath boss) || !boss.m_6084_()
                     || !boss.fight.inside(this) || !boss.fight.active()){
+                m_146870_();return;
+            }
+            if(f_19797_>45){
+                boss.fight.webAt(m_20182_(),m_20182_());
                 m_146870_();return;
             }
             level.m_8767_(ParticleTypes.f_123796_,m_20185_(),m_20186_(),m_20189_(),2,.065,.065,.065,.006);
         }
+        Vec3 previous=m_20182_();
         super.m_8119_();
+        if(!m_213877_() && m_9236_() instanceof ServerLevel && m_19749_() instanceof Goliath boss
+                && !boss.fight.inside(this)){
+            boss.fight.webAt(previous,previous);
+            m_146870_();
+        }
     }
     @Override protected void m_6532_(HitResult hit){
         if(!(m_9236_() instanceof ServerLevel level))return;
@@ -43,6 +53,10 @@ public final class Silk extends ThrowableItemProjectile {
             p.m_7292_(new MobEffectInstance(MobEffects.f_19597_,55,3));
         }
         var point=hit.m_82450_();
+        if(m_19749_() instanceof Goliath owner){
+            Vec3 landing=hit instanceof EntityHitResult contact?contact.m_82443_().m_20182_():point;
+            owner.fight.webAt(landing,m_20182_());
+        }
         level.m_8767_(ParticleTypes.f_123796_,point.f_82479_,point.f_82480_,point.f_82481_,18,.3,.5,.3,.04);
         m_5496_(SoundEvents.f_11967_,1,.78f);
         m_146870_();

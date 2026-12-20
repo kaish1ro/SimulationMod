@@ -15,8 +15,8 @@ final class Anatomy {
         void vertex(V p,V normal,float u,float v,int tint,boolean eye);
     }
 
-    private static final int BLACK=0x241c22, BARK=0x483338, HAIR=0x66463b,
-            RUST=0xa2552c, COPPER=0xdc8942, SILK=0xffd498;
+    private static final int BLACK=0x302029, BARK=0x503536, HAIR=0x715044,
+            RUST=0x8c533a, COPPER=0xc67b44, SILK=0xffdfa2;
     private static final V X=new V(1,0,0),Y=new V(0,1,0);
     private Mesh mesh;
     private boolean small;
@@ -74,6 +74,58 @@ final class Anatomy {
         double[] a=LEGS[j%4];
         return new V(a[5]+(j%4<2?-.14:.14),0,(j<4?-1:1)*(a[6]+.04));
     }
+    // Stable roots and direction in the coordinates of each segment. Each cutout
+    // carries a small fan of tapering fibres rather than a solid triangular spike.
+    private static double hash(int i){
+        int n=i*0x45d9f3b;
+        n=(n^(n>>>16))*0x45d9f3b;
+        return ((n^(n>>>16)) & 0xffff)/65535.;
+    }
+    private static final int[] FUR={0x422b2e,0x543331,0x6c4337,0x86553d,0x9a694c,0xb88765};
+    private void tuft(V root,V out,V along,int seed,double length,double width){
+        V tangent=out.cross(along);
+        if(tangent.length()<1e-6)return;
+        V w=tangent.unit().times(width*(.50+hash(seed+47)*.58));
+        V tip=root.plus(out.times(length*(.57+.5*hash(seed+13))))
+                .plus(along.times(length*(.42+.76*hash(seed+7))))
+                .plus(w.times(.95*hash(seed+17)-.475));
+        // Near the joint limit the long guard hairs lie flat against the knee.
+        if(seed<5000 && tip.y-Math.abs(w.y)<-2.36)
+            tip=new V(tip.x,-2.36+Math.abs(w.y),tip.z);
+        V narrow=w.times(.77);
+        int shade=(int)(hash(seed)*4.999);
+        int base=FUR[Math.max(0,shade-1)],end=FUR[shade+1];
+        float u=.53125f+(seed&1)*.171875f;
+        mesh.vertex(root.minus(w),out,u,.984375f,base,false);
+        mesh.vertex(root.plus(w),out,u+.15625f,.984375f,base,false);
+        mesh.vertex(tip.plus(narrow),out,u+.15625f,.015625f,end,false);
+        mesh.vertex(tip.minus(narrow),out,u,.015625f,end,false);
+    }
+    private void brush(V a,V b,double ra,double rb,int count,double len,int seed){
+        if(small)return;
+        V axis=b.minus(a).unit();
+        V r=axis.cross(Math.abs(axis.z())<.96?new V(0,0,1):X).unit();
+        V s=axis.cross(r);
+        for(int k=0;k<count;k++){
+            int id=seed+k;
+            double t=(k+.5)/count,angle=k*2.399963+seed;
+            V out=r.times(Math.cos(angle)).plus(s.times(Math.sin(angle)));
+            V root=a.toward(b,t).plus(out.times(.87*(ra+(rb-ra)*t)));
+            tuft(root,out,axis,id,len*(k%9==0?1.4:.83),len*.5);
+        }
+    }
+    private void coat(V center,double length,double depth,double width,int count,int seed){
+        if(small)return;
+        for(int j=0;j<count;j++){
+            double x=2*(j+.5)/count-1,angle=2.399963*j;
+            double r=Math.sqrt(1-x*x),y=r*Math.cos(angle),z=r*Math.sin(angle);
+            V normal=new V(x/length,y/depth,z/width).unit();
+            V root=center.plus(new V(x*length,y*depth,z*width).times(.91));
+            V back=X.minus(normal.times(normal.x));
+            double lengthScale=(1-.68*Math.max(0,y)*Math.max(0,y))*depth/.74;
+            tuft(root,normal,back,seed+j,(j%7==0?.235:.165)*lengthScale,.105*lengthScale);
+        }
+    }
     private void leg(int i,int side,double t) {
         double[] a=LEGS[i];
         V root=new V(a[0],-1.24,side*.35);
@@ -111,19 +163,20 @@ final class Anatomy {
         joint(ankle,.102,BLACK);
         limb(ankle,foot,.095,.053,BLACK);
         limb(foot,tip,.057,0,COPPER);
-        // Small contrasting guard hairs point back along the shin.
-        for(int j=0;!small && j<4;j++){
-            V base=knee.toward(ankle,.24+.105*j);
-            limb(base.plus(new V(0,-.07,side*.055)),
-                 base.plus(new V((i<2?-.12:.12),-.18,side*(.20-.012*j))),.033,.003,HAIR);
-        }
+        int seed=2000+side*1000+i*200;
+        brush(coxa,knee,.22,.162,68,.203,seed);
+        brush(knee,ankle,.172,.095,88,.173,seed+70);
+        brush(ankle,ankle.toward(foot,.68),.094,.064,24,.102,seed+160);
     }
-    private void body(Rig pose) {
+    private void posture(Rig pose){
         rig=pose;small=rig.small;
-        double t=rig.time;
         cp=Math.cos(rig.pitch);sp=Math.sin(rig.pitch);
         cr=Math.cos(rig.roll);sr=Math.sin(rig.roll);
         cs=Math.cos(rig.scan);ss=Math.sin(rig.scan);
+    }
+    private void body(Rig pose) {
+        posture(pose);
+        double t=rig.time;
         for(int side:new int[]{-1,1})for(int i=0;i<4;i++)leg(i,side,t);
         Mesh out=mesh;
         mesh=(p,n,u,v,c,e)->out.vertex(mounted(p),rotate(n),u,v,c,e);
@@ -131,10 +184,13 @@ final class Anatomy {
         double y=-1.25;
         double bite=rig.snap;
         // Distinct abdomen, pedicel and broad prosoma.
-        oval(new V(1.05,y+.08,0),1.11,.74-breath*.55,.89-breath*.52,BARK,false);
+        V abdomen=new V(1.05,y+.08,0);
+        oval(abdomen,1.11,.74-breath*.55,.89-breath*.52,BARK,false);
+        coat(abdomen,1.11,.74-breath*.55,.89-breath*.52,610,5000);
         oval(new V(.13,y,0),.4,.35,.38,BLACK,false);
         oval(new V(-.52,y-.04,0),.87,.52,.715,HAIR,false);
         oval(new V(-.63,y-.35,0),.665,.28,.54,BLACK,false);
+        coat(new V(-.52,y-.04,0),.87,.52,.715,280,6000);
         for(int s:new int[]{-1,1}) {
             // Paired copper chevrons visible looking up from the floor.
             for(int i=0;!small && i<4;i++) {
@@ -160,24 +216,34 @@ final class Anatomy {
             V pad=new V(-1.99+twitch-.32*bite,y+.09+.09*Math.cos(t*.41+s)-.14*rig.gape,s*(.79+.37*rig.gape-.86*gather));
             limb(palp,pad,.113,.076,BLACK);
             joint(pad,.092,HAIR);
+            brush(new V(-.92,y,s*.45),palp,.13,.11,38,.15,6500+s*100);
+            brush(palp,pad,.11,.076,27,.13,6800+s*100);
             V jaw=new V(-1.32-.15*bite,y-.02,s*(.19+.14*rig.gape));
             oval(jaw,.342,.275,.20,BARK,false);
+            brush(jaw.plus(new V(.12,-.02,0)),jaw.plus(new V(-.27,0,0)),.22,.17,48,.156,7100+s*100);
             V fang=jaw.plus(new V(-.48-.09*bite,.05-.11*rig.gape,s*.19*rig.gape));
-            limb(jaw.plus(new V(-.23,0,0)),fang,.126,.078,COPPER);
-            limb(fang,fang.plus(new V(-.14-.07*bite,.18+.11*bite,-s*(.08+.06*bite))),.08,0,SILK);
+            limb(jaw.plus(new V(-.23,0,0)),fang,.144,.104,0x3c2424);
+            V curve=fang.plus(new V(-.135-.06*bite,.136+.06*bite,-s*.027));
+            limb(fang,curve,.107,.071,0xae7849);
+            limb(curve,curve.plus(new V(.113,.294+.09*bite,-s*(.131+.06*bite))),.073,0,SILK);
+            V ridge=new V(-1.35,y-.452,s*.067);
+            V temple=new V(-1.08,y-.502,s*.392);
+            limb(ridge,temple,.069,.089,0x402329);
+            brush(ridge,temple,.065,.083,31,.098,8100+s*100);
             // A row of eyes on the front of the carapace, aimed down the gallery.
             for(int i=0;i<(small?1:4);i++){
                 V p=switch(i){
-                    case 0 -> new V(-1.32,y-.335,s*.135);
-                    case 1 -> new V(-1.229,y-.343,s*.349);
+                    case 0 -> new V(-1.32,y-.342,s*.101);
+                    case 1 -> new V(-1.229,y-.373,s*.288);
                     case 2 -> new V(-1.12,y-.217,s*.49);
                     default -> new V(-1.054,y-.11,s*.57);
                 };
-                double size=i==0?.115:i==1?.074:.056;
+                double size=i==0?.084:i==1?.071:.055;
                 joint(p,size*1.32,BLACK);
                 V eye=p.plus(new V(-.66*size,-.42*size,.28*s*size));
-                oval(eye,size,size,size,0xff5116,true);
-                oval(eye.plus(new V(-.69*size,-.35*size,0)),size*.47,size*.47,size*.47,0xffe387,true);
+                oval(eye,size,size,size,0x913818,true);
+                oval(eye.plus(new V(-.33*size,-.22*size,0)),size*.86,size*.86,size*.86,0x190f15,true);
+                oval(eye.plus(new V(-.91*size,-.85*size,-.10*s*size)),size*.215,size*.215,size*.215,0xffc279,true);
             }
         }
         if(rig.charge>.02){
@@ -190,6 +256,11 @@ final class Anatomy {
                 limb(thread,knot.plus(new V(.25,0,(i%2==0?.46:-.46))),.02,.008,0xfff9ea);
             }
         }
+    }
+    static V silkRoot(Rig pose){
+        Anatomy spider=new Anatomy(null);
+        spider.posture(pose);
+        return spider.mounted(new V(2.02,-1.17,0));
     }
     static void live(Rig pose,Mesh mesh){new Anatomy(mesh).body(pose);}
     static void draw(double ticks,Mesh mesh){

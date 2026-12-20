@@ -34,6 +34,11 @@ final class Combat {
     static boolean canFight(boolean alive,boolean inside,boolean invulnerable,boolean peaceful){
         return alive && inside && !invulnerable && !peaceful;
     }
+    // A trapped player can remain exactly at the centre of the landing hitbox.
+    static float aimYaw(float current,double x,double z){
+        return x*x+z*z<.0225?current:(float)Math.toDegrees(Math.atan2(-x,z));
+    }
+    static double settle(double aboveFloor){return -Math.min(.65,Math.max(0,aboveFloor));}
     static double arc(int step){
         double t=(double)step/FLIGHT;
         return 10*t*(1-t);

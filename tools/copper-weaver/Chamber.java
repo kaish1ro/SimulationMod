@@ -7,6 +7,10 @@ final class Chamber {
         return x>=-16.5 && x<=18.5 && y>=-8 && y<=0 && Math.abs(z)<=6.5;
     }
 
+    static boolean trap(double dx,double dz,boolean air,boolean support){
+        return air && support && inside(dx,-8,dz);
+    }
+
     static boolean mayPlace(boolean ready,boolean clear,boolean visited,boolean occupied) {
         return ready && clear && !visited && !occupied;
     }

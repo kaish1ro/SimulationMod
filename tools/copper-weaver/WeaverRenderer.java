@@ -57,27 +57,32 @@ public final class WeaverRenderer<T extends Mob> extends EntityRenderer<T> {
         }
         Rig rig=poses.computeIfAbsent(spider,m->new Rig(small,m.m_19879_()));
         double scale=rig.scale;
-        rig.update(state,spider.f_19797_+(double)partial,age,vector(spider.m_20318_(partial)),
+        V pos=vector(spider.m_20318_(partial));
+        rig.roof=small?null:g.roof().map(p->vector(Vec3.m_82539_(p))).orElse(null);
+        rig.update(state,spider.f_19797_+(double)partial,age,pos,
                 Math.toRadians(small?((Broodling)spider).attackYaw():g.attackYaw()),small || g.onFloor(),Math.max(0,spider.f_20916_-partial),
                 spider.f_20919_>0?spider.f_20919_+partial:0,(origin,target)->place(spider,origin,target,scale));
-        double heading=rig.heading,flip=rig.flip;
-        double sin=Math.sin(heading),cos=Math.cos(heading);
-        double roll=Math.PI*flip,r=Math.cos(roll),s=Math.sin(roll);
-        double h=Chamber.HEIGHT*.5;
+        Suspension pose=new Suspension(rig);
         var matrix=stack.m_85850_();
         // Sampled light at the centre of the ceiling is almost black between lanterns.
         // Preserve sky light and set a minimum only on this creature, never in the world.
         int shellLight=(light & 0xffff0000) | Math.max(light & 0xffff,11<<4);
         var vertices=buffers.m_6299_(RenderType.m_110458_(HIDE));
         int overlay=OverlayTexture.m_118090_(0,spider.f_20916_>0 || spider.f_20919_>0);
-        Anatomy.live(rig,(p,n,u,v,tint,eye)->{
-            double z=(p.y()+h)*s+p.z()*r, nz=n.y()*s+n.z()*r;
-            double y=h+(p.y()+h)*r-p.z()*s;
-            vertices.m_252986_(matrix.m_252922_(),(float)((p.x()*sin+z*cos)*scale),(float)(y*scale),(float)((z*sin-p.x()*cos)*scale))
+        Anatomy.Mesh emit=(p,n,u,v,tint,eye)->{
+            vertices.m_252986_(matrix.m_252922_(),(float)(p.x()*scale),(float)(p.y()*scale),(float)(p.z()*scale))
                 .m_6122_(tint>>16,(tint>>8)&255,tint&255,255)
                 .m_7421_(eye?.95f:u,eye?.05f:v).m_86008_(overlay).m_85969_(eye?0xf000f0:shellLight)
-                .m_252939_(matrix.m_252943_(),(float)(n.x()*sin+nz*cos),(float)(n.y()*r-n.z()*s),(float)(nz*sin-n.x()*cos)).m_5752_();
-        });
+                .m_252939_(matrix.m_252943_(),(float)n.x(),(float)n.y(),(float)n.z()).m_5752_();
+        };
+        Anatomy.live(rig,(p,n,u,v,tint,eye)->emit.vertex(pose.point(p),pose.normal(n),u,v,tint,eye));
+        if(rig.silk>.001 && spider.f_20919_==0){
+            V root=pose.point(Anatomy.silkRoot(rig));
+            V roof=rig.roof.minus(pos);
+            V a=state==Combat.Action.DROP?roof.toward(root,rig.silk):root;
+            V b=state==Combat.Action.DROP?roof:root.toward(roof,rig.silk);
+            Suspension.thread(a,b,rig.time,emit);
+        }
         super.m_7392_(spider,yaw,partial,stack,buffers,light);
     }
     private static final class SilkRenderer extends EntityRenderer<Silk> {

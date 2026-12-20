@@ -30,6 +30,10 @@ public final class Broodling extends Mob {
         super(type,level);
         m_21557_(true);
     }
+    // Ignore both existing mine webs and silk left by the boss, like a vanilla spider.
+    @Override public void m_7601_(net.minecraft.world.level.block.state.BlockState state,Vec3 speed){
+        if(!state.m_60713_(net.minecraft.world.level.block.Blocks.f_50033_))super.m_7601_(state,speed);
+    }
     @Override public MobType m_6336_(){return MobType.f_21642_;}
     @Override protected SoundEvent m_7975_(DamageSource d){return SoundEvents.f_12434_;}
     @Override protected SoundEvent m_5592_(){return SoundEvents.f_12433_;}
@@ -42,7 +46,7 @@ public final class Broodling extends Mob {
         if(p==null)return;
         Vec3 to=p.m_20182_().m_82546_(m_20182_());
         double dist=to.m_165924_();
-        m_146922_(Fight.bearing(to));
+        m_146922_(Fight.bearing(this,to));
         f_19804_.m_135381_(FACING,m_146908_());
         if(dist>1.0){
             double speed=.145/dist;

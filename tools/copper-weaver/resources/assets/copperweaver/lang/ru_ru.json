@@ -1,1 +1,6 @@
-{"entity.copperweaver.goliath":"Медный ткач","entity.copperweaver.broodling":"Паучок ткача","entity.copperweaver.silk":"Сгусток паутины"}
+{
+  "entity.copperweaver.goliath": "Медный ткач",
+  "entity.copperweaver.broodling": "Паучок ткача",
+  "entity.copperweaver.silk": "Сгусток паутины",
+  "item.copperweaver.weaver_fang": "Клык Медного ткача"
+}

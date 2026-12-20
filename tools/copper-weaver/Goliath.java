@@ -1,6 +1,8 @@
 package copperweaver;
 
 import net.minecraft.network.chat.Component;
+import net.minecraft.core.BlockPos;
+import java.util.Optional;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.*;
 import net.minecraft.world.damagesource.DamageSource;
@@ -20,10 +22,14 @@ public final class Goliath extends Mob {
     private static final EntityDataAccessor<Integer> START=SynchedEntityData.m_135353_(Goliath.class,EntityDataSerializers.f_135028_);
     private static final EntityDataAccessor<Boolean> FLOOR=SynchedEntityData.m_135353_(Goliath.class,EntityDataSerializers.f_135035_);
     private static final EntityDataAccessor<Float> FACING=SynchedEntityData.m_135353_(Goliath.class,EntityDataSerializers.f_135029_);
+    private static final EntityDataAccessor<Optional<BlockPos>> ROOF=SynchedEntityData.m_135353_(Goliath.class,EntityDataSerializers.f_135039_);
+    void setRoof(double x,double y,double z){f_19804_.m_135381_(ROOF,Optional.of(BlockPos.m_274561_(x,y+Chamber.HEIGHT+.001,z)));}
+    Optional<BlockPos> roof(){return f_19804_.m_135370_(ROOF);}
     float attackYaw(){return f_19804_.m_135370_(FACING);}
     final Fight fight=new Fight(this);
     @Override protected void m_8097_(){
         super.m_8097_();
+        f_19804_.m_135372_(ROOF,Optional.empty());
         f_19804_.m_135372_(FACING,90f);
         f_19804_.m_135372_(ACTION,0);
         f_19804_.m_135372_(START,0);
@@ -65,7 +71,15 @@ public final class Goliath extends Mob {
     }
     @Override public AABB m_6921_(){
         // Render the legs even when the much smaller body hitbox is off-screen.
-        return m_20191_().m_82377_(3.5,2.7,3.5);
+        AABB body=m_20191_().m_82377_(3.5,2.7,3.5);
+        return action()==Combat.Action.DROP || action()==Combat.Action.RETURN ? includeRoof(body):body;
+    }
+    private AABB includeRoof(AABB body){
+        return roof().map(anchor->body.m_82367_(new AABB(anchor))).orElse(body);
+    }
+    // Ignore both existing mine webs and silk left by the boss, like a vanilla spider.
+    @Override public void m_7601_(net.minecraft.world.level.block.state.BlockState state,Vec3 speed){
+        if(!state.m_60713_(net.minecraft.world.level.block.Blocks.f_50033_))super.m_7601_(state,speed);
     }
     @Override public MobType m_6336_(){return MobType.f_21642_;}
     @Override public boolean m_7327_(Entity other){return false;} // never deal contact damage

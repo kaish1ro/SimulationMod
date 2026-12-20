@@ -1,5 +1,9 @@
 package copperweaver;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraftforge.event.ForgeEventFactory;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.*;
@@ -19,8 +23,8 @@ final class Fight {
     private double floor;
     private Combat timers=new Combat();
     private Combat.Action state=REST;
-    private int time,age,absent,wait,stalled;
-    private boolean resume;
+    private int time,age,absent,wait,stalled,climbTicks;
+    private boolean resume,returning;
     private ServerPlayer locked;
 
     Fight(Goliath boss){this.boss=boss;}
@@ -30,6 +34,21 @@ final class Fight {
         if(home==null || e.m_9236_()!=boss.m_9236_())return false;
         return Chamber.inside(e.m_20185_()-home.f_82479_,e.m_20186_()-floor-8,
                 e.m_20189_()-home.f_82481_);
+    }
+    void webAt(Vec3 impact,Vec3 previous){
+        if(!active() || !boss.m_6084_() || !ForgeEventFactory.getMobGriefingEvent(level(),boss))return;
+        // A wall hit can fall exactly on the boundary of a solid block.
+        for(Vec3 point:new Vec3[]{impact,previous}){
+            BlockPos cell=BlockPos.m_274561_(point.f_82479_,floor+.001,point.f_82481_);
+            Vec3 center=Vec3.m_82539_(cell);
+            BlockPos base=cell.m_7495_();
+            if(Chamber.trap(center.f_82479_-home.f_82479_,center.f_82481_-home.f_82481_,
+                    level().m_8055_(cell).m_60795_(),
+                    level().m_8055_(base).m_60783_(level(),base,Direction.UP))){
+                level().m_46597_(cell,Blocks.f_50033_.m_49966_());
+                return;
+            }
+        }
     }
     boolean valid(ServerPlayer p){
         return p!=null && Combat.canFight(p.m_6084_() && !p.m_213877_(),inside(p),
@@ -45,8 +64,8 @@ final class Fight {
         }
         return best;
     }
-    static float bearing(Vec3 to){
-        return (float)Math.toDegrees(Math.atan2(-to.f_82479_,to.f_82481_));
+    static float bearing(Mob spider,Vec3 to){
+        return Combat.aimYaw(spider.m_146908_(),to.f_82479_,to.f_82481_);
     }
     void save(CompoundTag tag){
         if(home==null)return;
@@ -54,19 +73,29 @@ final class Fight {
         tag.m_128347_("NestY",home.f_82480_);
         tag.m_128347_("NestZ",home.f_82481_);
         tag.m_128347_("FloorY",floor);
-        tag.m_128379_("Fighting",active());
+        tag.m_128379_("Fighting",active() || resume);
+        tag.m_128379_("Returning",state==RETURN || returning);
     }
     void load(CompoundTag tag){
         if(!tag.m_128441_("NestY"))return;
         home=new Vec3(tag.m_128459_("NestX"),tag.m_128459_("NestY"),tag.m_128459_("NestZ"));
         floor=tag.m_128459_("FloorY");
-        boss.grounded(floor==home.f_82480_);
+        syncNest();
         resume=tag.m_128471_("Fighting");
+        returning=tag.m_128471_("Returning");
+    }
+    private void syncNest(){
+        boss.grounded(floor==home.f_82480_);
+        if(floor!=home.f_82480_)boss.setRoof(home.f_82479_,home.f_82480_,home.f_82481_);
     }
     private boolean blocks(AABB box){
         return level().m_186434_(boss,box).iterator().hasNext();
     }
     private void begin(Combat.Action next){
+        if(next==RETURN){
+            launch=boss.m_20182_();
+            climbTicks=Math.max(29,(int)Math.ceil(home.m_82546_(launch).m_82553_()*2.9));
+        }
         state=next;
         age=0;
         boss.pose(next);
@@ -132,22 +161,28 @@ final class Fight {
             home=boss.m_20182_();
             // Older saves have no nest tag. Also support a manual summon at ground level.
             floor=blocks(boss.m_20191_().m_82386_(0,-.08,0))?home.f_82480_:home.f_82480_+Chamber.HEIGHT-8;
-            boss.grounded(floor==home.f_82480_);
+            syncNest();
         }
         if(!boss.m_6084_()){cleanup();return;}
-        if(resume){
+        if(resume || returning){
             // Do not replay a free landing hit, a wind-up or a second drop on reload.
-            resume=false;
-            if(Math.abs(boss.m_20186_()-floor)<.08)begin(CHASE);
-            else begin(RETURN);
+            begin(Suspension.restore(returning,resume,Math.abs(boss.m_20186_()-floor)<.08));
+            resume=returning=false;
         }
         if(state==RETURN){
-            move(home,.39);
-            if(boss.m_20238_(home)<.01 || ++age>=100){
+            double progress=Suspension.haul(++age/(double)climbTicks);
+            move(launch.m_165921_(home,progress),.82);
+            if(boss.m_20238_(home)<.0025 || age>=100){
                 if(!blocks(boss.m_20191_().m_82383_(home.m_82546_(boss.m_20182_()))))boss.m_146884_(home);
                 begin(REST);
             }
             return;
+        }
+        // Gravity is disabled for the tether. Finish a shortened fall vertically
+        // even during recovery or when the target is no longer visible.
+        if(state!=REST && !Combat.inMotion(state)){
+            double dy=Combat.settle(boss.m_20186_()-floor);
+            if(dy<0)boss.m_6478_(MoverType.SELF,new Vec3(0,dy,0));
         }
         var target=nearest(boss);
         if(target==null){
@@ -167,11 +202,11 @@ final class Fight {
         }
         time++;age++;
         Vec3 to=target==null?Vec3.f_82478_:target.m_20182_().m_82546_(boss.m_20182_());
-        if(target!=null && (state==DROP || state==CHASE))boss.m_146922_(bearing(to));
+        if(target!=null && (state==DROP || state==CHASE))boss.m_146922_(bearing(boss,to));
         switch(state){
             case DROP -> {
-                double f=Math.min(1,age/22.0);
-                move(new Vec3(launch.f_82479_,launch.f_82480_+(floor-launch.f_82480_)*f*f,launch.f_82481_),1);
+                double f=Suspension.lower(age/22.0);
+                move(new Vec3(launch.f_82479_,launch.f_82480_+(floor-launch.f_82480_)*f,launch.f_82481_),1);
                 if(age>=22){
                     boss.m_5496_(SoundEvents.f_12388_,1,.58f);
                     recover(9);
@@ -204,7 +239,7 @@ final class Fight {
                     if(valid(locked) && boss.m_142582_(locked)){
                         var d=locked.m_20182_().m_82546_(boss.m_20182_());
                         if(d.m_165924_()<=Combat.REACH && Math.abs(d.f_82480_)<2.1
-                                && Math.cos(Math.toRadians(bearing(d)-boss.m_146908_()))>=0)
+                                && Math.cos(Math.toRadians(bearing(boss,d)-boss.m_146908_()))>=0)
                             locked.m_6469_(boss.m_269291_().m_269333_(boss),7);
                     }
                     recover(12);

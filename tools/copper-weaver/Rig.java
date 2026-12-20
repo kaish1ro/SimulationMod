@@ -20,7 +20,8 @@ final class Rig {
     private Combat.Action previous=REST,recovery=REST;
     private int group;
     double heading,flip,time,pitch,roll,scan,snap,gape,charge,pulse,fold,brace,recoil,curl;
-    V offset=ZERO;
+    V offset=ZERO,roof;
+    double suspended,silk,travel;
 
     Rig(boolean small,int id){
         this.small=small;
@@ -107,11 +108,16 @@ final class Rig {
         boolean reset=last==null || dt<0 || dt>4 || pos.minus(last).length()>3;
         if(state==RECOVER && previous!=RECOVER)recovery=previous;
         boolean walking=state!=AIR && (floor || (state!=REST && state!=DROP && state!=RETURN));
+        double releaseTurn=1;
+        if(!floor && roof!=null && state==DROP){
+            releaseTurn=ease((roof.y()-Chamber.HEIGHT-pos.y())/.69);
+            if(releaseTurn==0)yaw=PI/2;
+        }
         if(!floor && state==REST)yaw=PI/2;
         if(!floor && state==RETURN)yaw+=wrap(PI/2-yaw)*ease(age/14);
         if(reset || state==REST){heading=yaw;velocity=ZERO;turn=sway=energy=0;}
         else if(dt>0){
-            double step=copySign(min(abs(wrap(yaw-heading)),dt*(small?.42:.23)),wrap(yaw-heading));
+            double step=copySign(min(abs(wrap(yaw-heading)),dt*(small?.42:state==DROP?.28*releaseTurn:.23)),wrap(yaw-heading));
             heading+=step;
             double alpha=1-exp(-dt*.95);
             velocity=velocity.toward(pos.minus(last).times(1/dt),alpha);
@@ -153,6 +159,15 @@ final class Rig {
             case RETURN -> 1-ease((age-1)/12);
             default -> 1;
         };
+        suspended=silk=travel=0;
+        boolean climbing=state==RETURN;
+        if(!floor && roof!=null && (state==DROP || climbing)){
+            double gap=roof.y()-Chamber.HEIGHT-pos.y();
+            travel=clamp(gap/(8-Chamber.HEIGHT));
+            flip=ease((travel-.20)/.60);
+            suspended=sin(PI*flip);
+            silk=climbing?ease(age/4)*ease(travel/.12):1-ease((travel-.80)/.20);
+        }
         double load=0,drive=0,wind=0,land=0,hang=0;
         snap=gape=charge=pulse=fold=brace=recoil=0;
         switch(state){
@@ -180,7 +195,11 @@ final class Rig {
             case BROOD -> pulse=ease(age/4)*(.72-.28*cos(age*.91))*(1-ease((age-19)/3));
             case DROP,RETURN -> {
                 fold=sin(PI*flip);
-                hang=state==DROP?sin(PI*clamp(age/9)):0;
+                if(!floor && roof!=null){
+                    fold=ease(travel/.35)*ease((1-travel)/.35);
+                    hang=sin(PI*clamp(travel*2));
+                    load=climbing?.5*sin(PI*clamp(age/5)):0;
+                }
             }
             case RECOVER -> {
                 switch(recovery){
@@ -215,12 +234,23 @@ final class Rig {
             V p=feet[j];
             double reach=i==0?1:i==1?.33:0;
             double tuck=fold*(1+.09*sin(time*.44+j));
+            if(suspended>0){
+                // Wave of flexion runs down each side. Rear legs tend the line.
+                double stroke=sin(age*(climbing?.68:.38)+i*1.15+side*1.45);
+                tuck*=1+.15*stroke;
+                p=p.plus(new V(.19*stroke,-.13*stroke,-side*(i==3?.68:.23)).times(suspended));
+            }
             double sweep=reach*(.78*gape+.45*snap);
             double kick=state==AIR?drive*(i-1.5)*.32:0;
             double reachBack=state==AIR?sin(PI*clamp((age-i*.31)/10)):0;
             feet[j]=new V(p.x()*(1-.32*tuck-.57*curl)-.46*reach*snap+kick+.24*(i-1.5)*reachBack,
                 p.y()-.97*tuck-sweep-.12*reachBack-.57*curl-.13*pulse*(i==3?1:0),
                 p.z()*(1-.32*tuck-.6*curl)+side*(.2*gape*reach-.13*min(0,brace)));
+            if(!floor && roof!=null && (state==DROP || climbing)){
+                double stagger=.042*(3-i)+.017*(side+1);
+                double grip=ease((travel-stagger)/.18)*ease((.98-travel)/.21);
+                feet[j]=feet[j].plus(new V(0,-.17*grip,-side*.12*grip));
+            }
             if((state==AIR || (state==RETURN && !floor)) && release[j]!=null){
                 double delay=.24*i;
                 feet[j]=release[j].toward(feet[j],ease((age-delay)/2.8));

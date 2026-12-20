@@ -1,1 +1,6 @@
-{"entity.copperweaver.goliath":"Copper Weaver","entity.copperweaver.broodling":"Weaver Broodling","entity.copperweaver.silk":"Silk Glob"}
+{
+  "entity.copperweaver.goliath": "Copper Weaver",
+  "entity.copperweaver.broodling": "Weaver Broodling",
+  "entity.copperweaver.silk": "Silk Glob",
+  "item.copperweaver.weaver_fang": "Copper Weaver Fang"
+}

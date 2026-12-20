@@ -7,6 +7,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.common.MinecraftForge;
@@ -19,6 +21,9 @@ import net.minecraftforge.registries.*;
 @Mod(CopperWeaver.ID)
 public final class CopperWeaver {
     public static final String ID="copperweaver";
+    private static final DeferredRegister<Item> ITEMS=DeferredRegister.create(ForgeRegistries.ITEMS,ID);
+    static final RegistryObject<Item> FANG=ITEMS.register("weaver_fang",()->new Item(
+            new Item.Properties().m_41487_(1).m_41497_(Rarity.RARE).m_41486_()));
     private static final DeferredRegister<EntityType<?>> TYPES=DeferredRegister.create(ForgeRegistries.ENTITY_TYPES,ID);
     static final RegistryObject<EntityType<Goliath>> TYPE=TYPES.register("goliath",
         () -> EntityType.Builder.<Goliath>m_20704_(Goliath::new,MobCategory.MISC)
@@ -32,6 +37,7 @@ public final class CopperWeaver {
 
     public CopperWeaver(FMLJavaModLoadingContext context) {
         var bus=context.getModEventBus();
+        ITEMS.register(bus);
         TYPES.register(bus);
         bus.addListener(this::attributes);
         MinecraftForge.EVENT_BUS.addListener(this::tick);

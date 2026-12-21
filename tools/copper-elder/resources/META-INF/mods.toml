@@ -1,0 +1,14 @@
+modLoader="javafml"
+loaderVersion="[47,48)"
+license="All Rights Reserved"
+[[mods]]
+modId="copperelder"
+version="0.1.0"
+displayName="Медный Брод — Староста"
+description="Савелий и задание «Последняя смена»."
+[[dependencies.copperelder]]
+modId="copperweaver"
+mandatory=true
+versionRange="[0.4.0,)"
+ordering="AFTER"
+side="BOTH"

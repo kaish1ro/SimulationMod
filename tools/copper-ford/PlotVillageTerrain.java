@@ -606,7 +606,8 @@ final class PlotVillageTerrain {
 
     private record ColumnProtection(java.util.BitSet excluded, String rejection) {}
     private static final ColumnProtection UNPROTECTED = new ColumnProtection(new java.util.BitSet(), null);
-    private enum TerrainPass { SURVEY, PLAN_PILLARS, PILLARS, FRAGMENTS, RESURVEY, PLAN_PITS, PITS, RELIEF }
+    private enum TerrainPass { SURVEY, PLAN_PILLARS, PILLARS, FRAGMENTS, RESURVEY, PLAN_PITS, PITS, SLOTS, BANKS, RELIEF,
+        BAND_SURVEY, BAND_BUILD }
     private static final TerrainPass[] TERRAIN_PASSES = TerrainPass.values();
 
     private static final class SiteWork {
@@ -835,6 +836,9 @@ final class PlotVillageTerrain {
     private static boolean cleanPlacedTerrain(ServerLevel level, SiteWork work, ChunkArea area, boolean naturalSlope,
             boolean flushOverhangs) {
         if (work.terrainPass == TERRAIN_PASSES.length) return true;
+        // A resumed build can have no cached harmonic survey. The band makes
+        // its own survey and can safely complete in that case.
+        boolean bandEnabled = VergeBand.enabled(naturalSlope, Boolean.getBoolean("simulation.copperFord.classicVerge"));
         if (work.cleanup == null) {
             work.cleanup = new PlotVillageCleanup(area.minX() << 4, area.minZ() << 4, area.columns() << 4,
                     (area.count() / area.columns()) << 4, work.origin.m_123342_() + 16);
@@ -858,6 +862,19 @@ final class PlotVillageTerrain {
                 case RESURVEY -> work.cleanup.capture(level, x, z, null);
                 case PLAN_PITS -> work.cleanup.planPits(level, x, z);
                 case PITS -> work.cleanup.fill(level, x, z, (xx, zz) -> cleanupRoadHeight(work.origin, xx, zz));
+                case SLOTS -> {
+                    // Close narrow gaps before smoothing can erode the two rims.
+                    if (naturalSlope && work.harmonic != null) {
+                        if (work.terrainChunk == 0) work.cleanup.markChanges(
+                                (xx, zz) -> work.originalHeight(xx, zz, Integer.MIN_VALUE),
+                                (xx, zz) -> reliefColumn(work.origin, xx, zz, 14));
+                        for (int zz = z; zz < z + 16; zz++) for (int xx = x; xx < x + 16; xx++)
+                            work.cleanup.sealSlot(level, xx, zz);
+                    }
+                }
+                case BANKS -> {
+                    if (naturalSlope && work.harmonic != null) work.cleanup.capture(level, x, z, null);
+                }
                 case RELIEF -> {
                     if (naturalSlope && work.harmonic != null) {
                         if (work.terrainChunk == 0) work.cleanup.planRelief(
@@ -865,6 +882,21 @@ final class PlotVillageTerrain {
                                 (xx, zz) -> reliefColumn(work.origin, xx, zz, 18));
                         work.cleanup.applyRelief(level, x, z);
                     }
+                }
+                case BAND_SURVEY -> {
+                    if (bandEnabled) {
+                        var candidates = terrainColumns(level, work, chunk, x, z);
+                        for (int i=candidates.nextSetBit(0); i>=0; i=candidates.nextSetBit(i+1)) {
+                            int xx=x+i%16, zz=z+i/16;
+                            if (!reliefColumn(work.origin, xx, zz, VergeBand.OUTER)) candidates.clear(i);
+                        }
+                        work.cleanup.surveyBand(level, x, z, candidates,
+                                (xx, zz) -> vergeDistance(work.origin, xx, zz));
+                    }
+                }
+                case BAND_BUILD -> {
+                    if (bandEnabled && chunk.m_6319_()==0)
+                        work.cleanup.finishBand(level, x, z, work.pieces(level, chunk));
                 }
             }
             work.terrainChunk++;

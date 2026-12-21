@@ -61,6 +61,55 @@ final class VergeRelief {
         return true;
     }
 
+    // A cut through a thin cave roof can leave several adjacent low columns.
+    // Require two similar banks with a second supporting column behind each.
+    record Span(int left, int right, int a, int b) {
+        int target(int d) {
+            return a + (int)Math.round((b - a) * (double)(d - left) / (right - left));
+        }
+    }
+
+    interface Fillable {
+        boolean test(int offset, int target);
+    }
+
+    static int slot(java.util.function.IntUnaryOperator row) {
+        Span span = span(row, (offset, target) -> true);
+        return span == null ? row.applyAsInt(0) : span.target(0);
+    }
+
+    static Span span(java.util.function.IntUnaryOperator row, Fillable allowed) {
+        return span(row, allowed, d -> false);
+    }
+
+    static Span span(java.util.function.IntUnaryOperator row, Fillable allowed, IntPredicate supportedRoof) {
+        int bottom = row.applyAsInt(0);
+        if (bottom == Integer.MIN_VALUE) return null;
+        int left = bank(row, bottom, -1, supportedRoof), right = bank(row, bottom, 1, supportedRoof);
+        if (left == 0 || right == 0 || right - left > 7) return null;
+        int a = row.applyAsInt(left), b = row.applyAsInt(right);
+        if (Math.abs(a - b) > 3 || Math.max(a, b) - bottom > 32) return null;
+        Span span = new Span(left, right, a, b);
+        for (int d = left + 1; d < right; d++) {
+            int y = row.applyAsInt(d), target = span.target(d);
+            if (y == Integer.MIN_VALUE || target - y < 3 || target - y > 32 || !allowed.test(d, target))
+                return null;
+        }
+        return span;
+    }
+
+    private static int bank(java.util.function.IntUnaryOperator row, int bottom, int sign, IntPredicate supportedRoof) {
+        for (int d = 1; d <= 6; d++) {
+            int h = row.applyAsInt(d * sign);
+            if (h == Integer.MIN_VALUE) return 0;
+            if (h < bottom + 4) continue;
+            int back = row.applyAsInt((d + 1) * sign);
+            if (back != Integer.MIN_VALUE && Math.abs(back - h) <= 2) return d * sign;
+            return supportedRoof.test(d * sign) ? d * sign : 0;
+        }
+        return 0;
+    }
+
     static int[] plan(int[] heights, int width, IntPredicate eligible) {
         int[] out = heights.clone();
         int[] patch = new int[25];
@@ -89,7 +138,7 @@ final class VergeRelief {
             if (banks >= 3) out[i] = median;
         }
         // Relax small, sharp seams without propagating edits across large height jumps.
-        for (int pass = 0; pass < 4; pass++) {
+        for (int pass = 0; pass < 6; pass++) {
             int[] next = out.clone();
             for (int z = 1; z < rows - 1; z++) for (int x = 1; x < width - 1; x++) {
                 int i = z * width + x, y = out[i];
@@ -97,12 +146,17 @@ final class VergeRelief {
                 int sum = 0, count = 0, jump = 0;
                 for (int side : sides) {
                     int h = out[i + side];
-                    if (h == Integer.MIN_VALUE || Math.abs(h - y) > 8) continue;
+                    if (h == Integer.MIN_VALUE || Math.abs(h - y) > 12) continue;
                     sum += h - y;
                     count++;
                     jump = Math.max(jump, Math.abs(h - y));
                 }
-                if (count >= 3 && jump >= 3) next[i] += (int) Math.round(sum / (count + 1.0));
+                if (count >= 3 && jump >= 3) {
+                    int delta = (int) Math.round(sum / (count + 1.0));
+                    // Let the shoulders move before a four-block ledge stalls.
+                    if (delta == 0 && Math.abs(sum) >= 2) delta = Integer.signum(sum);
+                    next[i] += delta;
+                }
             }
             out = next;
         }

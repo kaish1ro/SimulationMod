@@ -29,7 +29,7 @@ $forge = (Get-ChildItem "$lib/net/minecraftforge/forge/1.20.1-47.4.10/*universal
 $asm = @(Get-ChildItem "$lib/org/ow2/asm/*/9.8/*.jar" | ForEach-Object FullName)
 $classpath = (@($source, $srg, $forge) + $asm + $paths | Select-Object -Unique) -join ';'
 New-Item -Force -ItemType Directory -Path $classes, $build | Out-Null
-& javac -proc:none --release 17 -encoding UTF-8 -cp $classpath -d $classes "$root/PlotVillageTerrain.java" "$root/PlotVillageLandscape.java" "$root/PlotVillageSite.java" "$root/PlotVillageCleanup.java" "$root/HarmonicVerge.java" "$root/ReplayMode.java" "$root/VergeSprings.java" "$root/VergeRelief.java"
+& javac -proc:none --release 17 -encoding UTF-8 -cp $classpath -d $classes "$root/PlotVillageTerrain.java" "$root/PlotVillageLandscape.java" "$root/PlotVillageSite.java" "$root/PlotVillageCleanup.java" "$root/HarmonicVerge.java" "$root/ReplayMode.java" "$root/VergeSprings.java" "$root/VergeRelief.java" "$root/VergeBand.java"
 if ($LASTEXITCODE) { throw 'Terrain compilation failed' }
 & javac -proc:none --release 17 -encoding UTF-8 -cp ($asm -join ';') -d $build "$root/PatchPlotManager.java"
 if ($LASTEXITCODE) { throw 'Manager patcher compilation failed' }
@@ -54,6 +54,16 @@ Copy-Item -LiteralPath $source -Destination $output
 & jar --update --file $output -C $classes .
 if ($LASTEXITCODE) { throw 'Jar update failed' }
 if ($Verify) {
+    & node "$root/verify-gate.mjs" $template core
+    if ($LASTEXITCODE) { throw 'Core gate verification failed.' }
+    & node "$root/verify-gate.mjs" $extended
+    if ($LASTEXITCODE) { throw 'Direct placement verification failed' }
+    & javac -proc:none --release 17 -encoding UTF-8 -cp $classes -d $build "$root/VergeSlotTest.java" "$root/VergeBandTest.java"
+    if ($LASTEXITCODE) { throw 'Slot test compilation failed' }
+    & java -cp "$build;$output" com.eternity.simulation.village.VergeBandTest
+    if ($LASTEXITCODE) { throw 'Band test failed.' }
+    & java -cp "$build;$output" com.eternity.simulation.village.VergeSlotTest
+    if ($LASTEXITCODE) { throw 'Slot test failed' }
     foreach ($file in @($template, $extended)) {
         $tiles = if ($file -eq $extended) { 'plot_village_extended_tiles' } else { 'plot_village_tiles' }
         & node "$root/verify-mine.mjs" $file "$classes/data/simulation/structures/$tiles"

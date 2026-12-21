@@ -5,7 +5,8 @@ import java.util.List;
 
 /** Rest pose facing +Z. Y starts at the sole, X and Z at each cuboid's centre. */
 final class Costume {
-    static final float HEIGHT=1.8f, SCALE=HEIGHT/36;
+    // The hat reaches adult villager height. Keep the existing shoulder width and depth.
+    static final float HEIGHT=1.95f, SCALE=HEIGHT/36, HORIZONTAL_SCALE=1f/20;
     static final double SHOULDER=7.06, GRIP=-SHOULDER;
     enum Part { COAT, LEFT, RIGHT, BOOK, HEAD, EYES, LIDS, BEARD }
     record Box(Part part,int rgb,double x,double y,double z,double w,double h,double d){}

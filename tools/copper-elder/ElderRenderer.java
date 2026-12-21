@@ -31,7 +31,7 @@ public final class ElderRenderer extends EntityRenderer<Elder> {
         boolean blink=(age+e.m_19879_()%37)%87<3;
         boolean talk=net.minecraft.client.Minecraft.m_91087_().f_91080_ instanceof Dialogue d && d.panel.id()==e.m_19879_();
         pose.m_85836_();
-        pose.m_85841_(Costume.SCALE,Costume.SCALE,Costume.SCALE);
+        pose.m_85841_(Costume.HORIZONTAL_SCALE,Costume.SCALE,Costume.HORIZONTAL_SCALE);
         pose.m_252781_(Axis.f_252436_.m_252977_(-body));
         for(var part:Costume.Part.values()){
             if(part==Costume.Part.EYES && blink || part==Costume.Part.LIDS && !blink)continue;

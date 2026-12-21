@@ -7,8 +7,8 @@ $root = $PSScriptRoot
 $mc = (Resolve-Path -LiteralPath $MinecraftDirectory).Path
 $lib = Join-Path $mc 'libraries'
 $base = Join-Path $root 'release/simulation-0.1.0.jar'
-if ((Get-FileHash -LiteralPath $base).Hash -ne 'AAFAFB4ED729233FBF9F3B34737E7CC75CF6434DE3AE2FD400D769E2AD464313') {
-    throw 'Expected the Copper Ford release with the open south gate.'
+if ((Get-FileHash -LiteralPath $base).Hash -ne '16F8424499BBA36E8A9F906A1A741A3E631F29A74A2B82F8AF05F25A049A82E6') {
+    throw 'Expected the Copper Ford release with the closed south wall.'
 }
 $build = Join-Path $root ('build/harmonic-' + [guid]::NewGuid().ToString('N'))
 $classes = Join-Path $build 'classes'
@@ -32,9 +32,9 @@ $cp = (@($base) + $deps | Select-Object -Unique) -join ';'
 $javac = Join-Path $Jdk 'bin/javac.exe'
 $java = Join-Path $Jdk 'bin/java.exe'
 $jar = Join-Path $Jdk 'bin/jar.exe'
-& $javac -proc:none --release 17 -encoding UTF-8 -cp $cp -d $classes "$root/PlotVillageTerrain.java" "$root/HarmonicVerge.java" "$root/ReplayMode.java" "$root/VergeSprings.java" "$root/VergeRelief.java" "$root/VergeBand.java" "$root/PlotVillageCleanup.java"
+& $javac -proc:none --release 17 -encoding UTF-8 -cp $cp -d $classes "$root/PlotVillageTerrain.java" "$root/HarmonicVerge.java" "$root/ReplayMode.java" "$root/VergeSprings.java" "$root/VergeRelief.java" "$root/VergeBand.java" "$root/PlotVillageLandscape.java" "$root/PlotVillageCleanup.java"
 if ($LASTEXITCODE) { throw 'Terrain compilation failed.' }
-& $javac -proc:none --release 17 -encoding UTF-8 -cp "$classes;$cp" -d $tests "$root/HarmonicVergeTest.java" "$root/NaturalVergeTest.java" "$root/VerifyPlotJar.java" "$root/ReplayStateTest.java" "$root/VergeSpringsTest.java" "$root/VergeReliefTest.java" "$root/VergeShelfTest.java" "$root/VergeSlotTest.java" "$root/VergeBandTest.java"
+& $javac -proc:none --release 17 -encoding UTF-8 -cp "$classes;$cp" -d $tests "$root/HarmonicVergeTest.java" "$root/NaturalVergeTest.java" "$root/VerifyPlotJar.java" "$root/ReplayStateTest.java" "$root/VergeSpringsTest.java" "$root/VergeReliefTest.java" "$root/VergeShelfTest.java" "$root/VergeSlotTest.java" "$root/VergeBandTest.java" "$root/VergeContourTest.java"
 if ($LASTEXITCODE) { throw 'Verifier compilation failed.' }
 & $java -Xverify:all -cp "$tests;$classes" com.eternity.simulation.village.HarmonicVergeTest
 if ($LASTEXITCODE) { throw 'Solver test failed.' }
@@ -51,6 +51,8 @@ if ($LASTEXITCODE) { throw 'Core gate verification failed.' }
 & node "$root/verify-gate.mjs" "$root/release/plot_village.nbt"
 if ($LASTEXITCODE) { throw 'Extended gate verification failed.' }
 & $java -Xverify:all -cp $runtime com.eternity.simulation.village.VergeBandTest
+if ($LASTEXITCODE) { throw 'Band test failed.' }
+& $java -Xverify:all -cp $runtime com.eternity.simulation.village.VergeContourTest
 if ($LASTEXITCODE) { throw 'Band test failed.' }
 & $java -Xverify:all -cp $runtime com.eternity.simulation.village.VergeSlotTest
 if ($LASTEXITCODE) { throw 'Slot verification failed.' }

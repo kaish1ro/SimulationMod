@@ -14,13 +14,12 @@ for(const b of t.blocks){
         cells.set([x-d,y,z-d].join(),t.palette[b.state].Name);
 }
 const at=(x,y,z)=>cells.get([x,y,z].join());
-for(let z=d?130:127;z>=107;z--){
-    const y=z>=119?40:41;
-    const center=z===107?45:z>=118||z===108?44:43;
-    for(let x=center-1;x<=(z===107?49:center+1);x++){
-        assert.ok(['minecraft:dirt_path','minecraft:coarse_dirt'].includes(at(x,y,z)), 'trail '+[x,y,z]);
-        for(let h=1;h<=3;h++)assert.equal(at(x,y+h,z),'minecraft:air','clearance '+[x,y+h,z]);
-    }
+for(let x=43;x<=45;x++){
+    for(let y=41;y<=43;y++)
+        assert.match(at(x,y,127)??'',/^minecraft:(stone_bricks|andesite|stone|cobblestone|gravel|.*_wall)$/, 'wall '+[x,y,127]);
 }
-for(const x of [42,46])assert.ok(at(x,42,127) && at(x,42,127)!=='minecraft:air','gate sides');
-console.log('Direct placement: south gate and approach clear');
+for(let x=42;x<=49;x++) for(let z=107;z<=(d?130:127);z++)
+    for(let y=40;y<=41;y++)
+        assert.ok(!['minecraft:dirt_path','minecraft:coarse_dirt'].includes(at(x,y,z)), 'dead-end trail '+[x,y,z]);
+assert.doesNotMatch(fs.readFileSync(new URL('PlotVillageLandscape.java',import.meta.url),'utf8'), /trail\([^;]*SOUTH/);
+console.log('South wall intact, no dead-end trail');

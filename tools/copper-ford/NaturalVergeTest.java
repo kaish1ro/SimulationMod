@@ -25,7 +25,8 @@ public final class NaturalVergeTest {
                 field.target(-16, 64, 80, 68, 16, 40), field.target(122, 64, 80, 68, 16, 40)};
         for (int h : sides) check(h > 68 && h < 80, "transition has no effective boundary: " + h);
         check(field.target(37, -1, 80, 68, 1, 40) == 68, "fence moved");
-        check(field.target(43, 130, 80, 68, 3, 40) == 68, "gate moved");
+        check(apron[146][59] < 100 && apron[146][99] >= 100, "stale south trail or missing mine road");
+        check(field.target(83, 130, 80, 68, 3, 40) == 68, "gate moved");
         System.out.println("Packaged apron: " + ring + " inner columns, four transitions " + java.util.Arrays.toString(sides));
         profile(16);
         profile(-24);

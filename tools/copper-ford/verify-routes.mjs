@@ -10,7 +10,7 @@ for (const block of template.blocks) {
 const get = (x,y,z) => blocks.get([x,y,z].join()) ?? 'air';
 const writable = name => /^(air|grass_block|dirt|coarse_dirt|dirt_path|.*_log|.*_leaves)$/.test(name);
 const clear = name => writable(name) || /^(grass|tall_grass|fern|large_fern|dandelion|poppy|azure_bluet|cornflower|moss_carpet)$/.test(name);
-for (const name of ['MINE','MINE_ENTRANCE','SOUTH']) {
+for (const name of ['MINE','MINE_ENTRANCE']) {
   const group = code.match(new RegExp(name + ' = \\{([\\s\\S]*?)\\};'))[1];
   const nodes = Array.from(group.matchAll(/\{(\d+), (\d+), (\d+)\}/g), match => match.slice(1).map(Number));
   const centers = new Map();

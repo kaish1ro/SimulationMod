@@ -35,10 +35,6 @@ final class PlotVillageLandscape {
     private static final int[][] MINE_ENTRANCE = {
             {84, 83, 35}, {86, 83, 35}, {89, 83, 35}
     };
-    private static final int[][] SOUTH = {
-            {50, 106, 41}, {47, 106, 41}, {45, 107, 41}, {43, 109, 41}, {43, 115, 41},
-            {44, 121, 40}, {44, 125, 40}, {44, 127, 40}
-    };
     private static final int[][] GROVES = {
             {-8, 12}, {-19, 28}, {-9, 49}, {-14, 67}, {-9, 93}, {-19, 106}, {-14, 119},
             {-4, 139}, {12, 141}, {24, 134}, {31, 146}, {59, 137}, {62, 151}, {72, 144},
@@ -57,7 +53,6 @@ final class PlotVillageLandscape {
         if (!shaped) restoreCrowns(level, origin, width, length);
         layInside(level, origin, MINE_ENTRANCE);
         trail(level, origin, MINE, authoredVerge ? 0 : 27, 4);
-        trail(level, origin, SOUTH, authoredVerge ? 0 : 25, -7);
         if (!shaped) grove(level, origin, width, length);
 
     }

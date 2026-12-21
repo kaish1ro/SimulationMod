@@ -58,9 +58,11 @@ if ($Verify) {
     if ($LASTEXITCODE) { throw 'Core gate verification failed.' }
     & node "$root/verify-gate.mjs" $extended
     if ($LASTEXITCODE) { throw 'Direct placement verification failed' }
-    & javac -proc:none --release 17 -encoding UTF-8 -cp $classes -d $build "$root/VergeSlotTest.java" "$root/VergeBandTest.java"
+    & javac -proc:none --release 17 -encoding UTF-8 -cp $classes -d $build "$root/VergeSlotTest.java" "$root/VergeBandTest.java" "$root/VergeContourTest.java"
     if ($LASTEXITCODE) { throw 'Slot test compilation failed' }
     & java -cp "$build;$output" com.eternity.simulation.village.VergeBandTest
+    if ($LASTEXITCODE) { throw 'Band test failed.' }
+    & java -cp "$build;$output" com.eternity.simulation.village.VergeContourTest
     if ($LASTEXITCODE) { throw 'Band test failed.' }
     & java -cp "$build;$output" com.eternity.simulation.village.VergeSlotTest
     if ($LASTEXITCODE) { throw 'Slot test failed' }

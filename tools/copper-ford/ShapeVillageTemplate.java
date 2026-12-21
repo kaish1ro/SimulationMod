@@ -142,8 +142,7 @@ public final class ShapeVillageTemplate {
                 var block = core[z][x][y];
                 if (gateClearance(x, y, z)) {
                     put(x, y, z, "air");
-                } else if (z == length - 1 && (Math.abs(x - 44) <= 1 && y == 40
-                        || Math.abs(x - 83) <= 1 && y == 35)) {
+                } else if (z == length - 1 && (Math.abs(x - 83) <= 1 && y == 35)) {
                     put(x, y, z, "dirt_path");
                 } else if (boundary(x, y, z) && wet(block)) {
                     if (waterlogged.contains(block.m_128451_("state"))) {
@@ -386,8 +385,7 @@ public final class ShapeVillageTemplate {
 
     private boolean gateClearance(int x, int y, int z) {
         if (z != length - 1) return false;
-        return Math.abs(x - 44) <= 1 && y > 40 && y <= 46
-                || Math.abs(x - 83) <= 1 && y > 35 && y <= 41;
+        return Math.abs(x - 83) <= 1 && y > 35 && y <= 41;
     }
 
     private void buildVerge() {
@@ -422,16 +420,11 @@ public final class ShapeVillageTemplate {
     }
 
     private static int distanceToRoad(int x, int step) {
-        return Math.min(Math.abs(x - westRoad(step)), Math.abs(x - eastRoad(step)));
+        return Math.abs(x - eastRoad(step));
     }
 
     private static int roadHeight(int x, int step) {
-        if (Math.abs(x - westRoad(step)) < Math.abs(x - eastRoad(step))) return 40 - Math.min(5, (step - 1) / 3);
         return 35 - Math.min(2, (step - 1) / 6);
-    }
-
-    private static int westRoad(int step) {
-        return 44 - (int) Math.round(3 * Math.sin(step * .12));
     }
 
     private static int eastRoad(int step) {

@@ -23,7 +23,7 @@ public final class CopperElder {
     static final DeferredRegister<EntityType<?>> TYPES=DeferredRegister.create(ForgeRegistries.ENTITY_TYPES,ID);
     static final RegistryObject<EntityType<Elder>> TYPE=TYPES.register("elder",
         ()->EntityType.Builder.<Elder>m_20704_(Elder::new,MobCategory.MISC)
-            .m_20699_(.7f,1.98f).m_20702_(8).m_20712_(ID+":elder"));
+            .m_20699_(.6f,Costume.HEIGHT).m_20702_(8).m_20712_(ID+":elder"));
     static final SimpleChannel NET=NetworkRegistry.newSimpleChannel(new ResourceLocation(ID,"talk"),
         ()->"1","1"::equals,"1"::equals);
 

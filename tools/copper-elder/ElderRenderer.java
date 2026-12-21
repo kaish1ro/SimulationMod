@@ -31,19 +31,31 @@ public final class ElderRenderer extends EntityRenderer<Elder> {
         boolean blink=(age+e.m_19879_()%37)%87<3;
         boolean talk=net.minecraft.client.Minecraft.m_91087_().f_91080_ instanceof Dialogue d && d.panel.id()==e.m_19879_();
         pose.m_85836_();
-        pose.m_85841_(1/18f,1/18f,1/18f);
+        pose.m_85841_(Costume.SCALE,Costume.SCALE,Costume.SCALE);
         pose.m_252781_(Axis.f_252436_.m_252977_(-body));
         for(var part:Costume.Part.values()){
             if(part==Costume.Part.EYES && blink || part==Costume.Part.LIDS && !blink)continue;
             pose.m_85836_();
-            if(part==Costume.Part.BOOK)pose.m_85837_(0,.16*breath,0);
-            else if(part!=Costume.Part.COAT){
-                pose.m_85837_(0,21+.12*breath,0);
+            if(part==Costume.Part.BOOK || part==Costume.Part.LEFT || part==Costume.Part.RIGHT){
+                // The ledger follows the wrist even while the shoulders rise.
+                int side=part==Costume.Part.RIGHT?1:-1;
+                pose.m_85837_(side*5.31,23.7+.07*breath,0);
+                pose.m_252781_(Axis.f_252403_.m_252977_(side*(3+.42f*breath)));
+                pose.m_252781_(Axis.f_252529_.m_252977_((side<0?-5:2)+.9f*breath));
+                pose.m_85837_(-side*5.31,-23.7,0);
+                if(part==Costume.Part.BOOK){
+                    pose.m_85837_(-5.27,12.42,1.44);
+                    pose.m_252781_(Axis.f_252403_.m_252977_(-9));
+                    pose.m_252781_(Axis.f_252436_.m_252977_(23));
+                    pose.m_85837_(5.27,-12.42,-1.44);
+                }
+            } else if(part!=Costume.Part.COAT){
+                pose.m_85837_(0,25.9+.08*breath,0);
                 pose.m_252781_(Axis.f_252436_.m_252977_(Math.max(-46,Math.min(46,Mth.m_14177_(body-head)))));
                 pose.m_252781_(Axis.f_252529_.m_252977_(Math.max(-16,Math.min(14,pitch))+
                     (talk?1.8f*(float)Math.sin(age*.27):breath)));
-                pose.m_85837_(0,-21,0);
-                if(part==Costume.Part.BEARD && talk)pose.m_85837_(0,-.17*(1+Math.sin(age*.83)),0);
+                pose.m_85837_(0,-25.9,0);
+                if(part==Costume.Part.BEARD && talk)pose.m_85837_(0,-.055*(1+Math.sin(age*.83)),0);
             }
             for(var b:Costume.boxes)if(b.part()==part)draw(pose.m_85850_(),v,b,light);
             pose.m_85849_();

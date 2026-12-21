@@ -4,29 +4,26 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.registries.ForgeRegistries;
 
 @Mod.EventBusSubscriber(modid=CopperElder.ID,value=Dist.CLIENT)
 public final class Dialogue extends Screen {
-    static final int GOLD=0xfffac884, PAPER=0xffffeed2, GREEN=0xff9edcca;
+    static final int GOLD=0xffffcf73, WHITE=0xfffffff8;
     final CopperElder.Panel panel;
     Story page;
     private Quest.Action pending;
     private final Selection keys=new Selection();
     private int choice=-1, prevX=-1,prevY=-1, ticks, waiting;
-    private int left,top,width;
-    private final ItemStack icon;
+    private Subtitles layout;
+    private final int[] widths=new int[3];
 
     private Dialogue(CopperElder.Panel panel){
         super(Component.m_237113_("Савелий • Последняя смена"));
         this.panel=panel;
         page=Story.start(panel.stage(),panel.hasFang(),panel.response());
-        icon=new ItemStack(ForgeRegistries.ITEMS.getValue(CopperElder.FANG));
     }
     @SubscribeEvent public static void hud(RenderGuiEvent.Pre e){
         if(Minecraft.m_91087_().f_91080_ instanceof Dialogue)e.setCanceled(true);
@@ -53,9 +50,7 @@ public final class Dialogue extends Screen {
               || !npc.m_6084_() || p.m_20280_(npc)>16 || ticks>=3500 || waiting>0 && ++waiting>100)m_7379_();
     }
     private int hit(double x,double y){
-        if(x<left || x>=left+width || y<top)return -1;
-        int i=(int)((y-top)/19);
-        return i<page.lines().length && y-top-i*19<17?i:-1;
+        return layout==null?-1:layout.hit(x,y,widths);
     }
     private void choose(int i){
         if(waiting!=0 || i<0 || i>=page.lines().length)return;
@@ -67,7 +62,7 @@ public final class Dialogue extends Screen {
         }
         var next=page.next(i);
         if(next==null)m_7379_();
-        else {page=next;choice=-1;}
+        else {keys.cancel();page=next;choice=-1;layout=null;}
     }
     @Override public boolean m_6375_(double x,double y,int button){
         if(button!=0)return false;
@@ -88,57 +83,42 @@ public final class Dialogue extends Screen {
         choose(selected);
         return true;
     }
-    private void diamond(GuiGraphics g,int x,int y,int color){
-        for(int i=-3;i<=3;i++){
-            int r=3-Math.abs(i);
-            g.m_280509_(x-r,y+i,x+r+1,y+i+1,color);
-        }
+    private void text(GuiGraphics g,net.minecraft.util.FormattedCharSequence line,int x,int y,int color){
+        f_96547_.m_168645_(line,x,y,color,0xff241c19,g.m_280168_().m_85850_().m_252922_(),
+            g.m_280091_(),0xf000f0);
     }
+    private void centered(GuiGraphics g,net.minecraft.util.FormattedCharSequence line,int y,int color){
+        text(g,line,(f_96543_-f_96547_.m_92724_(line))/2,y,color);
+    }
+
     @Override public void m_88315_(GuiGraphics g,int mx,int my,float partial){
         int w=f_96543_,h=f_96544_;
-        boolean wide=w>=452;
-        int span=Math.min(w-20,590), x=(w-span)/2;
-        width=wide?186:span;
-        int box=wide?span-width-12:span;
-        int bottom=h-12;
-        left=x+span-width;
-        top=bottom-page.lines().length*19+2;
-        var lines=f_96547_.m_92923_(Component.m_237113_(page.text),box-26);
-        int end=wide?bottom:top-6, y=end-30-11*lines.size();
-        g.m_280024_(0,Math.max(0,y-54),w,h,0x00090809,0xef090808);
-        // Quest ribbon. Keep the centre of the screen free for the actor.
-        String status=switch(panel.stage()){
-            case NEW -> "Последняя смена";
-            case HUNT -> panel.hasFang()?"Передайте клык Савелию":"Добудьте клык Медного ткача";
-            case DONE -> "Последняя смена  •  Завершено";
-        };
-        int mid=w/2, half=f_96547_.m_92895_(status)/2+18;
-        g.m_280509_(mid-half,9,mid+half,29,0xd9131c1b);
-        g.m_280509_(mid-half,28,mid+half,29,0xff9a7046);
-        diamond(g,mid-half+8,18,GOLD);diamond(g,mid+half-8,18,GOLD);
-        g.m_280137_(f_96547_,status,mid,15,panel.stage()==Quest.Stage.NEW?GOLD:GREEN);
-        g.m_280024_(x,y,x+box,end,0xe81a2424,0xf00f1717);
-        g.m_280509_(x,y,x+2,end,0xffcb9059);
-        g.m_280509_(x+2,y,x+box,y+1,0x997d6551);
-        diamond(g,x+14,y+11,GOLD);
-        g.m_280488_(f_96547_,"Савелий",x+23,y+7,GOLD);
-        g.m_280488_(f_96547_,"Староста Медного Брода",x+32+f_96547_.m_92895_("Савелий"),y+7,0xffa4beb4);
-        for(int i=0;i<lines.size();i++)g.m_280648_(f_96547_,lines.get(i),x+13,y+22+i*11,PAPER);
-        if(mx!=prevX || my!=prevY){choice=hit(mx,my);prevX=mx;prevY=my;}
-        for(int i=0;i<page.lines().length;i++){
-            int sy=top+i*19;
-            boolean selected=i==choice, give=i==0 && page==Story.RETURN;
-            g.m_280509_(left,sy,left+width,sy+17,selected?0xf034534c:0xe1141e1e);
-            g.m_280509_(left,sy,left+2,sy+17,selected?GOLD:0xff658c7d);
-            g.m_280488_(f_96547_,Integer.toString(i+1),left+7,sy+5,GOLD);
-            String label=page.lines()[i];
-            int len=f_96547_.m_92895_(label);
-            float scale=Math.min(1f,(width-(give?40:24))/(float)Math.max(1,len));
-            var pose=g.m_280168_();
-            pose.m_85836_();pose.m_85837_(left+18,sy+5+4*(1-scale),0);pose.m_85841_(scale,scale,1);
-            g.m_280488_(f_96547_,label,0,0,selected?GOLD:PAPER);
-            pose.m_85849_();
-            if(give)g.m_280480_(icon,left+width-18,sy);
+        String speech=page.text.replace("Медный ткач","§6Медный ткач§r")
+            .replace("клык Медного ткача","§dклык Медного ткача§r")
+            .replace("его клык","§dего клык§r");
+        var lines=f_96547_.m_92923_(Component.m_237113_(speech),Math.min(w-32,Math.max(288,Math.min(416,w*7/10))));
+        int width=0;
+        String[] answers=page.lines();
+        for(int i=0;i<answers.length;i++){
+            widths[i]=28+f_96547_.m_92895_(answers[i]);
+            width=Math.max(width,widths[i]);
         }
+        layout=Subtitles.layout(w,h,lines.size(),answers.length,width);
+        if(mx!=prevX || my!=prevY){choice=hit(mx,my);prevX=mx;prevY=my;}
+        centered(g,Component.m_237113_("[ Савелий ]").m_7532_(),layout.nameY(),GOLD);
+        int y=layout.nameY()+14;
+        for(var line:lines){
+            centered(g,line,y,WHITE);
+            y+=12;
+        }
+        for(int i=0;i<answers.length;i++){
+            int sy=layout.y()+i*Subtitles.STEP+4;
+            int color=i==choice?GOLD:WHITE;
+            String key="["+(i+1)+"]";
+            text(g,Component.m_237113_(key).m_7532_(),layout.x()+3,sy,GOLD);
+            text(g,Component.m_237113_(answers[i]).m_7532_(),layout.x()+23,sy,color);
+            if(i==choice)text(g,Component.m_237113_(">").m_7532_(),layout.x()-6,sy,GOLD);
+        }
+        g.m_280262_();
     }
 }

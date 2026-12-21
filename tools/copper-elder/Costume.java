@@ -3,137 +3,194 @@ package copperelder;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Model units are eighteenths of a block. Boxes start at sole height, facing +Z. */
+/** Rest pose facing +Z. Y starts at the sole, X and Z at each cuboid's centre. */
 final class Costume {
-    enum Part { COAT, BOOK, HEAD, EYES, LIDS, BEARD }
+    static final float HEIGHT=1.8f, SCALE=HEIGHT/36;
+    enum Part { COAT, LEFT, RIGHT, BOOK, HEAD, EYES, LIDS, BEARD }
     record Box(Part part,int rgb,double x,double y,double z,double w,double h,double d){}
     static final List<Box> boxes=new ArrayList<>();
     private static Part part;
     private static void box(int color,double x,double y,double z,double w,double h,double d){
         boxes.add(new Box(part,color,x,y,z,w,h,d));
     }
-    private static final int BOOT=0x392528,LEATHER=0x814031,HIDE=0xa96036,
-        WOOL=0x225453,DARK=0x163537,LIGHT=0x36726b,TRIM=0xe6bf83,
-        COPPER=0xcd713e,GOLD=0xf5b95e,BRASS=0x914223,INK=0x281e20,
-        SKIN=0xc2825d,NOSE=0xa76149,HAIR=0xaba091,WHITE=0xe9dcc1,GREY=0x746862;
+    private static final int BOOT=0x513529, LEATHER=0x794731, HIDE=0x9a603b,
+        WOOL=0x26504c, DARK=0x193b3c, LIGHT=0x35615a, HEM=0x97805a,
+        LINEN=0xdec49d, FOLD=0xbe9c76, GOLD=0xf2bc68, BRASS=0xb87837,
+        SKIN=0xdb9367, SHADE=0xb76c4c, HAIR=0xaba091, SILVER=0xd2c6b7, GREY=0x786f67;
 
     static {
         part=Part.COAT;
-        for(int s:new int[]{-1,1}){
-            box(BOOT,s*2.15,0,.4,4,5,5.6);
-            box(INK,s*2.15,0,.4,4.2,.7,5.8);
-            box(LEATHER,s*2.15,1.9,.2,4.25,1,5.5);
-            box(COPPER,s*2.6,2,3,.9,.8,.25);
-        }
-        // Split travelling coat, back mantle and stitched hem.
-        box(DARK,0,3,-.25,10.6,9,6.6);
-        box(WOOL,0,4,.1,10.8,15.7,6.5);
-        box(LEATHER,0,3.8,3.38,2.4,14,.35);
-        for(int s:new int[]{-1,1}){
-            box(LIGHT,2.97*s,3.6,3.45,4.7,7,.4);
-            box(TRIM,s*.88,3.6,3.75,.48,7,.28);
-            box(COPPER,s*3,4,3.76,4.6,.6,.28);
-            for(int j=0;j<3;j++)box(TRIM,s*(1.9+1.23*j),4.6,3.79,.58,.6,.22);
-        }
-        box(BOOT,0,10,0,11.4,2.45,7.3);
-        box(LEATHER,0,10.3,0,11.6,1.85,7.45);
-        box(GOLD,0,10.15,3.92,2.65,2.1,.47);
-        box(BOOT,0,10.58,4.15,1.65,1.23,.3);
-        box(HIDE,5.6,7.5,1.4,2.9,4.4,4.7);
-        box(LEATHER,5.7,9.3,1.5,3.2,2.7,4.9);
-        box(GOLD,5.9,9,4,.8,1,.4);
-        box(DARK,0,6,-3.65,11.5,14,1.3);
-        box(COPPER,0,6.7,-4.33,11.5,.65,.25);
-        for(int s:new int[]{-1,1}){
-            box(WOOL,6.45*s,13,.4,3.6,6.6,5.5);
-            box(DARK,6.4*s,17.1,0,4.3,2.8,7.1);
-            box(LIGHT,6.4*s,18,0,4.5,2.1,7.3);
-            box(COPPER,6.4*s,17.15,0,4.5,.68,7.4);
-            box(TRIM,6.4*s,19.65,0,4.05,.8,6.4);
-        }
-        box(LEATHER,0,19.3,0,12.4,1.4,8);
-        box(TRIM,0,20.1,0,11.7,1.3,7.75);
-        // Patinated copper clasp on a broad leather baldric.
-        for(int i=0;i<5;i++)box(HIDE,-5.7+i*.65,19-i*.75,3.95,1.95,1.3,.52);
-        box(BRASS,-5.35,17.85,4.4,2.6,2.6,.65);
-        box(GOLD,-5.35,18.25,4.8,1.85,1.85,.35);
-        box(0x49b8a0,-5.35,18.65,5.04,1,1,.3);
-        part=Part.BOOK;
-        for(int s:new int[]{-1,1}){
-            box(WOOL,s*6.4,12.3,3.85,3.7,4,4.7);
-            box(DARK,s*5.2,12.2,5.1,2.15,4.1,3.1);
-            box(COPPER,s*4.85,12.2,5.1,.6,4.2,3.22);
-            box(SKIN,s*3.65,12.7,5.35,1.95,3,2.6);
-        }
-        box(BOOT,0,11.55,5.9,7.3,5.35,1.9);
-        box(TRIM,.15,11.8,6.1,6.6,4.98,1.4);
-        box(0x80362c,0,11.55,7,7.3,5.38,.46);
-        box(0x51272a,-3.18,11.53,7.12,1.1,5.42,.5);
-        for(int s:new int[]{-1,1}){
-            box(GOLD,3.09,13.87+2.06*s,7.28,1,.78,.22);
-            box(NOSE,3.7*s,12.6,7.09,1.25,2.5,1);
-            box(SKIN,s*3.55,13.7,7.39,1.45,1.55,1);
-        }
-        box(GOLD,.3,13.1,7.32,1.36,2.2,.23);
-        box(COPPER,.3,13.6,7.34,2.48,1.1,.25);
-        box(0x41b196,.3,13.8,7.54,.8,.8,.18);
-        box(0xc04230,1.65,10.65,6.2,.7,1.2,.25);
+        boots(-1,.52);
+        boots(1,-.38);
+        shirt();
+        mantle();
+        arm(-1);
+        arm(1);
+        ledger();
+        face();
+        hat();
+    }
 
-        part=Part.HEAD;
-        box(SKIN,0,21,0,10.2,10.8,9.6);
-        box(GREY,0,21,-4.2,10.6,10,2.5);
-        box(HAIR,0,22,-4.7,10.8,8.5,2);
-        for(int s:new int[]{-1,1}){
-            box(HAIR,5.05*s,22.4,-1,1.32,8.7,7);
-            box(WHITE,5.15*s,24.3,2.4,1.2,5.4,1.9);
-            box(HAIR,5*s,22.5,3.92,1.4,5,1.6);
-            box(NOSE,5.53*s,23.5,.7,1.6,2.4,2.2);
-            box(SKIN,5.59*s,24.6,.7,1.62,1.5,2.33);
-            box(0xb36a51,3.35*s,24.4,4.87,2.7,.76,.32);
-            box(GREY,2.35*s,27.15,5,4.75,1.35,.8);
-            box(WHITE,2.99*s,27.85,5.23,3.56,1.04,.98);
-            box(HAIR,1.11*s,27.35,5.39,1.77,1.02,.92);
-        }
-        box(0x9d573f,0,22.9,5.8,2.7,4.4,2.7);
-        box(0xe09b6a,0,23.65,6.05,2.53,3.67,2.64);
-        box(0xbb6a4e,0,23,6.9,2.8,1.3,1.25);
-        // Broad felt brim with clipped corners, stepped crown and a copper badge.
-        box(DARK,0,29.45,0,14.4,1.05,11.6);
-        box(DARK,0,29.45,0,12,1.05,13.45);
-        box(LIGHT,0,30,0,14.6,.65,11.75);
-        box(LIGHT,0,30,0,12.2,.65,13.6);
-        box(WOOL,0,30.5,0,11.75,3.5,10.9);
-        box(LEATHER,0,30.55,0,12.18,1.53,11.28);
-        box(COPPER,0,31.8,0,12.25,.44,11.39);
-        box(LIGHT,-.3,33.78,0,10.6,1.3,9.93);
-        box(WOOL,-.64,34.9,0,8.46,.83,8.5);
-        box(GOLD,0,30.42,5.87,2.26,2.63,.65);
-        box(BRASS,0,31,6.13,3.3,1.46,.42);
-        box(0x53c6ac,0,31.03,6.43,1.18,1.37,.32);
+    private static void boots(int s,double z){
+        double x=s*2.02;
+        box(0x302423,x,0,z+.48,3.52,.62,4.85);
+        box(BOOT,x,.62,z+.45,3.42,1.43,4.62);
+        box(0x684330,x,.64,z+2.01,3.45,1.04,1.61);
+        box(BOOT,x,1.48,z,3.19,4.6,3.52);
+        box(0x744932,x,2.1,z,3.33,.64,3.69);
+        box(0x694430,x,5.03,z,3.66,1.55,3.97);
+        box(0x8c5a39,x,6.34,z,3.73,.34,4.06);
+        box(0x49312b,x,6.58,z,3.14,3.56,3.34);
+        box(0x563b30,x,9.43,z+.15,3.35,1.14,3.52);
+        box(0x49332d,s*1.86,10.36,z*.6,3.57,6,3.75);
+        box(0x5b3e31,s*3.35,10.61,z*.6+1.87,.42,3.6,.12);
+    }
+
+    private static void shirt(){
+        box(FOLD,0,15.2,0,7.37,9.34,4.41);
+        box(LINEN,0,18.3,.04,7.55,6.81,4.64);
         for(int i=0;i<5;i++){
-            box(i==4?GOLD:i%2==0?0xc85530:0xea843c,4.7+i*.57,31.05+i*1.1,3.45,i==4?1.05:1.75,1.46,1.2);
+            double x=-2.8+1.4*i;
+            box(i%2==0?0xd4b68c:LINEN,x,14.95+.32*(i%3),2.21,1.39,2.24,.32);
+            box(i%2==0?FOLD:0xe9cea4,x,18.44,2.37,.46,3.11,.16);
         }
-        part=Part.EYES;
+        box(LEATHER,0,16.9,0,7.96,1.61,4.94);
+        box(BOOT,0,16.91,2.51,7.94,.26,.13);
+        buckle(1.16,17.65,2.7);
+        box(LEATHER,2.79,14.14,2.74,.81,4.17,.47);
+        for(int i=0;i<13;i++){
+            double x=-2.57+i*.455, y=18.26+i*.46;
+            box(i%3==0?0x844a30:LEATHER,x,y,2.77,1.43,.67,.53);
+            box(HIDE,x-.63,y,3.05,.25,.52,.1);
+        }
+        box(BRASS,.24,20.78,3.11,1.5,.4,.21);
+        box(BOOT,-2.82,14.74,2.97,2.91,3.72,1.56);
+        box(LEATHER,-2.82,14.99,3.68,2.73,3.34,.52);
+        box(0x905637,-2.82,16.73,4,2.93,1.71,.32);
+        box(BRASS,-2.82,16.41,4.21,.56,.64,.24);
+    }
+
+    private static void buckle(double x,double y,double z){
+        box(BRASS,x,y-.8,z,1.73,1.6,.46);
+        box(GOLD,x,y-.39,z+.21,1.78,1.17,.16);
+        box(0x674331,x,y-.48,z+.33,1.06,.96,.16);
+        box(0xf6c776,x-.46,y-.06,z+.45,.62,.22,.15);
+    }
+
+    private static void mantle(){
+        // Stagger the back folds and the hem along the shoulder carrying the ledger.
+        for(int i=0;i<8;i++){
+            double base=9+(i*3%5)*.51+i*.41;
+            double x=-5.32+i*1.51, z=-3.12-(i%3)*.31;
+            box(i%2==0?DARK:WOOL,x,base,z,1.58,24.72-base,1.28);
+            box(HEM,x,base+.5,z-.66,1.47,.28,.16);
+        }
+        box(WOOL,0,23.91,-.41,11.39,1.97,5.66);
+        box(DARK,-.44,24.88,-.75,10.12,1.48,5.17);
+        for(int i=0;i<10;i++){
+            double x=-5.9+i*.95,y=20.29+Math.max(0,i-3)*.54;
+            double z=3.12+.05*i;
+            box(i%3==0?0x264946:WOOL,x,y,z,.99,25.14-y,.86);
+            box(DARK,x,y-.48,z,.54,.56,.58);
+            box(HEM,x,y+.51+(i%2)*.28,z+.46,.83,.33,.16);
+            box(i%2==0?LIGHT:0x315852,x,24.4-.17*Math.min(i,8-i),z+.34,1.03,1.01,.71);
+        }
+        box(WOOL,4.58,22.58,2.36,2.78,2.35,1.15);
+        box(DARK,4.92,22.21,2.51,2.12,.51,1.15);
+        buckle(3.21,23.91,4.18);
+    }
+
+    private static void arm(int s){
+        part=s<0?Part.LEFT:Part.RIGHT;
+        double x=s*5.31;
+        box(WOOL,x,22.67,0,3.45,2.23,5.09);
+        box(DARK,x,21.98,0,3.63,1.3,4.85);
+        box(FOLD,x,18.52,.13,2.99,3.54,3.79);
+        box(0xf0d4ae,x,17.83,.24,3.29,1.45,4.11);
+        box(SKIN,x,14,.46,2.49,3.86,2.97);
+        box(0xcd845c,x,12.3,.91,2.56,2.24,2.82);
+        box(SKIN,x-s*.89,12.99,2.33,.84,1.46,1.01);
+        for(int i=0;i<3;i++)
+            box(i==1?0xd28a5d:SKIN,x+s*.93,11.98+(i==2?.29:0),.13+i*.81,.82,1.51,.77);
+    }
+
+    private static void ledger(){
+        part=Part.BOOK;
+        box(0xe3bd83,-5.27,8.48,1.44,3.26,4.08,.88);
+        for(int s:new int[]{-1,1})
+            box(0x7d2f29,-5.27,8.31,1.44+s*.58,3.58,4.42,.34);
+        box(0x602725,-6.93,8.32,1.44,.44,4.4,1.61);
+        for(double y:new double[]{8.77,11.85})box(HIDE,-6.94,y,1.44,.49,.28,1.69);
+        box(LEATHER,-3.93,10.14,1.44,1.07,.62,1.64);
+        box(GOLD,-4.22,10.23,2.29,.43,.43,.22);
+    }
+
+    private static void face(){
+        part=Part.HEAD;
+        box(SHADE,0,24.51,0,4.96,2.14,4.41);
+        box(SKIN,0,25.79,.21,7.53,6.99,6.97);
+        box(GREY,0,25.86,-3.04,8.35,6.83,1.96);
+        for(int i=-3;i<=3;i++)
+            box(i%2==0?HAIR:0x91857c,i*1.14,25.51+Math.abs(i)*.26,-3.93,1.16,6.54,.87);
         for(int s:new int[]{-1,1}){
-            box(0xffeccd,s*2.92,25.25,4.94,2.85,1.83,.5);
-            box(0x226349,s*2.56,25.22,5.21,1.38,1.87,.35);
-            box(INK,s*2.37,25.54,5.41,.84,1.56,.23);
-            box(0xfff5da,s*2.37-.23,26.45,5.56,.52,.52,.2);
+            part=Part.HEAD;
+            box(HAIR,s*3.94,26.64,-.52,1.13,5.46,5.73);
+            box(SKIN,s*4.08,28.19,1.23,.99,1.61,1.55);
+            box(0x958880,s*3.83,27.78,2.93,.77,4.34,1.42);
+            for(int i=0;i<3;i++)
+                box(i==1?SILVER:HAIR,s*(3.46+.47*i),30.85-i*.46,3.37-i*.55,.84,1.62,.73);
+            box(0xd0845b,s*2.85,28.31,3.69,1.24,.61,.18);
+            box(0xe19a70,s*1.96,28.86,3.7,2.11,.36,.25);
+            box(0x9d5a40,s*1.68,29.24,3.7,1.97,.91,.16);
+            box(0x623b29,s*1.7,30.11,3.82,2.02,.23,.27);
+            for(int i=0;i<3;i++){
+                double y=30.91-i*.155+(s<0?.08:0);
+                box(GREY,s*(.96+i*.65),y-.13,3.96,.71,.46,.54);
+                box(SILVER,s*(.96+i*.65),y,4.06,.7,.39,.51);
+            }
+            part=Part.EYES;
+            box(0xffebce,s*1.69,29.34,3.84,1.77,.76,.19);
+            box(0x536538,s*1.59,29.28,3.98,.86,.89,.16);
+            box(0x25231b,s*1.56,29.47,4.08,.46,.66,.11);
+            box(0xfff3d9,s*1.56-.12,29.89,4.15,.22,.21,.08);
+            part=Part.LIDS;
+            box(SKIN,s*1.67,29.17,3.89,2.03,1,.36);
+            box(0x95513b,s*1.67,29.33,4.11,1.73,.17,.15);
         }
-        part=Part.LIDS;
-        for(int s:new int[]{-1,1})box(NOSE,s*2.91,25.66,4.98,2.72,.45,.48);
+        part=Part.HEAD;
+        box(0xec9e6d,0,28.48,3.94,1.09,1.98,.98);
+        box(0xf3a175,0,28.13,4.36,1.35,.85,1.05);
+        box(0xa6513b,0,27.98,4.47,1.30,.24,.89);
+        // Cheek whiskers run into a short pointed chin. No open mouth or teeth.
         part=Part.BEARD;
-        box(GREY,0,20.04,4.8,8.8,3.3,2.4);
-        box(INK,0,21.38,6.25,2.45,.78,.65);
-        box(HAIR,0,20.56,6.37,2.6,.89,.76);
-        for(int s:new int[]{-1,1}){
-            box(HAIR,s*4.35,20,4.27,1.85,4.75,2.1);
-            box(WHITE,s*3.5,19.12,5.41,1.26,4.8,1.92);
-            box(HAIR,s*2.68,18.4,5.56,1.6,3.4,1.72);
-            box(WHITE,s*1.26,17.55,5.84,1.89,3.4,2.18);
-            box(WHITE,s*1.84,22.05,6.43,2.75,1.5,1.6);
-            box(0xd0bea8,s*2.96,21.26,6.5,1.55,1.61,1.48);
+        box(GREY,0,25.71,3.39,7.28,2.23,1.24);
+        for(int i=-4;i<=4;i++){
+            int n=Math.abs(i);
+            double y=24.04+n*.52,z=4.34-n*.19;
+            box((n%2==0)?0x897d74:HAIR,i*.85,y,z,.91,27.58-y,.97);
+            box((n%3==0)?HAIR:0xbdb1a4,i*.85,y-.33,z+.3,.56,1.42,.51);
         }
-        box(HAIR,0,17.2,6.5,1.05,3.5,1.2);
+        for(int s:new int[]{-1,1}){
+            box(HAIR,s*3.71,26.72,2.85,.94,1.8,1.71);
+            for(int i=0;i<4;i++)
+                box(i%2==0?SILVER:0xc2b5a8,s*(.33+i*.55),27.42-.26*i,4.61-.08*i,.62,.72+.09*i,.79);
+        }
+    }
+
+    private static void hat(){
+        part=Part.HEAD;
+        box(0x553729,0,31.98,0,12.58,.48,10.03);
+        box(0x5c3b2b,0,32.02,0,10.58,.53,11.44);
+        box(0x694331,0,32.06,5.82,8.73,.46,.61);
+        box(0x52362a,0,32.39,0,8.82,2.55,8.38);
+        box(0x604031,-.23,34.87,-.08,7.63,.88,7.46);
+        box(0x503428,-.38,35.67,-.17,6.46,.33,6.21);
+        box(0x8c4c30,0,32.83,0,9.21,1.11,8.68);
+        buckle(1.69,33.43,4.46);
+        for(int i=0;i<6;i++){
+            double x=4.51+i*.52,y=33.24+i*.37;
+            box(i%2==0?0xc56635:0xaf4824,x,y,1.78,.65,i<4?1.31:.87,1.02);
+            box(0x763e24,x,y+.31,2.31,.61,.24,.14);
+        }
     }
 }

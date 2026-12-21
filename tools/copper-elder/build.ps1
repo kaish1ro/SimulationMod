@@ -16,7 +16,7 @@ $classpath=(@($srg)+$forge+$paths|Select-Object -Unique) -join ';'
 $dir=Join-Path $root "build/$([guid]::NewGuid().ToString('N'))"
 $classes="$dir/classes"
 New-Item -ItemType Directory -Force $classes,"$root/release"|Out-Null
-$files='Selection','Costume','ElderRenderer','CopperElder','Quest','Journal','Story','Subtitles','Elder','Dialogue'|ForEach-Object {"$root/$_.java"}
+$files='Selection','Costume','ElderRenderer','CopperElder','Quest','Journal','Story','Motion','Pace','Subtitles','Elder','Dialogue'|ForEach-Object {"$root/$_.java"}
 & javac -proc:none --release 17 -encoding UTF-8 -cp $classpath -d $classes $files
 if($LASTEXITCODE){throw 'Elder compilation failed'}
 $tests=Get-ChildItem "$root/*Test.java"

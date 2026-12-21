@@ -9,11 +9,17 @@ final class Costume {
     static final float HEIGHT=1.95f, SCALE=HEIGHT/36, HORIZONTAL_SCALE=1f/20;
     static final double SHOULDER=7.06, GRIP=-SHOULDER;
     enum Part { COAT, LEFT, RIGHT, BOOK, HEAD, EYES, LIDS, BEARD }
+    enum Bone { TORSO, CLOAK, HEAD, LEFT_THIGH, LEFT_SHIN, LEFT_BOOT,
+        RIGHT_THIGH, RIGHT_SHIN, RIGHT_BOOT, LEFT_ARM, LEFT_FOREARM, RIGHT_ARM, RIGHT_FOREARM, BOOK }
     record Box(Part part,int rgb,double x,double y,double z,double w,double h,double d){}
     static final List<Box> boxes=new ArrayList<>();
+    static final java.util.EnumMap<Bone,List<Box>> rig=new java.util.EnumMap<>(Bone.class);
     private static Part part;
+    private static Bone bone;
     private static void cuboid(int color,double x,double y,double z,double w,double h,double d){
-        boxes.add(new Box(part,color,x,y,z,w,h,d));
+        var b=new Box(part,color,x,y,z,w,h,d);
+        boxes.add(b);
+        rig.computeIfAbsent(bone,k->new ArrayList<>()).add(b);
     }
     // Keep the seams, face and hat aligned with their underlying shapes.
     // Limbs and the ledger are already measured in final model units.
@@ -31,25 +37,30 @@ final class Costume {
         part=Part.COAT;
         boots(-1,.52);
         boots(1,-.38);
+        bone=Bone.TORSO;
         shirt();
         mantle();
         arm(-1);
         arm(1);
         ledger();
+        bone=Bone.HEAD;
         face();
         hat();
     }
 
     private static void boots(int s,double z){
         double x=s*2.47;
+        bone=s<0?Bone.LEFT_BOOT:Bone.RIGHT_BOOT;
         cuboid(0x302423,x,0,z+.31,4.82,.62,5.55);
         cuboid(BOOT,x,.62,z+.29,4.69,1.43,5.37);
         cuboid(0x684330,x,.64,z+2.32,4.72,1.04,1.57);
+        bone=s<0?Bone.LEFT_SHIN:Bone.RIGHT_SHIN;
         cuboid(BOOT,x,1.48,z,4.52,4.6,4.48);
         cuboid(0x744932,x,2.1,z,4.65,.64,4.63);
         cuboid(0x694430,x,5.03,z,4.81,1.55,4.86);
         cuboid(0x8c5a39,x,6.34,z,4.86,.34,4.95);
         cuboid(0x49312b,x,6.58,z,4.45,3.56,4.39);
+        bone=s<0?Bone.LEFT_THIGH:Bone.RIGHT_THIGH;
         cuboid(0x563b30,x,9.43,z+.12,4.57,1.14,4.46);
         cuboid(0x49332d,s*2.37,10.36,z*.6,4.69,6,4.61);
         cuboid(0x5b3e31,s*4.29,10.61,z*.6+2.31,.53,3.6,.12);
@@ -87,6 +98,7 @@ final class Costume {
     }
 
     private static void mantle(){
+        bone=Bone.CLOAK;
         // Stagger the back folds and the hem along the shoulder carrying the ledger.
         for(int i=0;i<8;i++){
             double base=9+(i*3%5)*.51+i*.41;
@@ -94,6 +106,7 @@ final class Costume {
             box(i%2==0?DARK:WOOL,x,base,z,1.58,24.72-base,1.28);
             box(HEM,x,base+.5,z-.66,1.47,.28,.16);
         }
+        bone=Bone.TORSO;
         box(WOOL,0,23.91,-.41,11.39,1.97,5.66);
         box(DARK,-.44,24.88,-.75,10.12,1.48,5.17);
         for(int i=0;i<10;i++){
@@ -111,11 +124,13 @@ final class Costume {
 
     private static void arm(int s){
         part=s<0?Part.LEFT:Part.RIGHT;
+        bone=s<0?Bone.LEFT_ARM:Bone.RIGHT_ARM;
         double x=s*SHOULDER;
         cuboid(WOOL,x,22.67,0,4.95,2.23,5.85);
         cuboid(DARK,x,21.98,0,5.03,1.3,5.74);
         cuboid(FOLD,x,18.52,.11,4.57,3.54,4.71);
         cuboid(0xf0d4ae,x,17.83,.18,4.82,1.45,4.93);
+        bone=s<0?Bone.LEFT_FOREARM:Bone.RIGHT_FOREARM;
         cuboid(SKIN,x,14,.32,4.23,3.86,4.19);
         cuboid(0xcd845c,x,12.3,.57,4.29,2.24,4.14);
         cuboid(SKIN,x-s*1.52,12.91,2.68,1.13,1.41,.84);
@@ -125,6 +140,7 @@ final class Costume {
 
     private static void ledger(){
         part=Part.BOOK;
+        bone=Bone.BOOK;
         cuboid(0xe3bd83,GRIP,8.48,1.44,3.26,4.08,.88);
         for(int s:new int[]{-1,1})
             cuboid(0x7d2f29,GRIP,8.31,1.44+s*.58,3.58,4.42,.34);

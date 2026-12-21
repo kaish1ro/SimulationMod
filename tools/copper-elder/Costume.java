@@ -6,12 +6,20 @@ import java.util.List;
 /** Rest pose facing +Z. Y starts at the sole, X and Z at each cuboid's centre. */
 final class Costume {
     static final float HEIGHT=1.8f, SCALE=HEIGHT/36;
+    static final double SHOULDER=7.06, GRIP=-SHOULDER;
     enum Part { COAT, LEFT, RIGHT, BOOK, HEAD, EYES, LIDS, BEARD }
     record Box(Part part,int rgb,double x,double y,double z,double w,double h,double d){}
     static final List<Box> boxes=new ArrayList<>();
     private static Part part;
-    private static void box(int color,double x,double y,double z,double w,double h,double d){
+    private static void cuboid(int color,double x,double y,double z,double w,double h,double d){
         boxes.add(new Box(part,color,x,y,z,w,h,d));
+    }
+    // Keep the seams, face and hat aligned with their underlying shapes.
+    // Limbs and the ledger are already measured in final model units.
+    private static void box(int color,double x,double y,double z,double w,double h,double d){
+        double across=part==Part.COAT ? 1.27 : 1.17;
+        double deep=part==Part.COAT ? 1.16 : 1.12;
+        cuboid(color,x*across,y,z*deep,w*across,h,d*deep);
     }
     private static final int BOOT=0x513529, LEATHER=0x794731, HIDE=0x9a603b,
         WOOL=0x26504c, DARK=0x193b3c, LIGHT=0x35615a, HEM=0x97805a,
@@ -32,18 +40,18 @@ final class Costume {
     }
 
     private static void boots(int s,double z){
-        double x=s*2.02;
-        box(0x302423,x,0,z+.48,3.52,.62,4.85);
-        box(BOOT,x,.62,z+.45,3.42,1.43,4.62);
-        box(0x684330,x,.64,z+2.01,3.45,1.04,1.61);
-        box(BOOT,x,1.48,z,3.19,4.6,3.52);
-        box(0x744932,x,2.1,z,3.33,.64,3.69);
-        box(0x694430,x,5.03,z,3.66,1.55,3.97);
-        box(0x8c5a39,x,6.34,z,3.73,.34,4.06);
-        box(0x49312b,x,6.58,z,3.14,3.56,3.34);
-        box(0x563b30,x,9.43,z+.15,3.35,1.14,3.52);
-        box(0x49332d,s*1.86,10.36,z*.6,3.57,6,3.75);
-        box(0x5b3e31,s*3.35,10.61,z*.6+1.87,.42,3.6,.12);
+        double x=s*2.47;
+        cuboid(0x302423,x,0,z+.31,4.82,.62,5.55);
+        cuboid(BOOT,x,.62,z+.29,4.69,1.43,5.37);
+        cuboid(0x684330,x,.64,z+2.32,4.72,1.04,1.57);
+        cuboid(BOOT,x,1.48,z,4.52,4.6,4.48);
+        cuboid(0x744932,x,2.1,z,4.65,.64,4.63);
+        cuboid(0x694430,x,5.03,z,4.81,1.55,4.86);
+        cuboid(0x8c5a39,x,6.34,z,4.86,.34,4.95);
+        cuboid(0x49312b,x,6.58,z,4.45,3.56,4.39);
+        cuboid(0x563b30,x,9.43,z+.12,4.57,1.14,4.46);
+        cuboid(0x49332d,s*2.37,10.36,z*.6,4.69,6,4.61);
+        cuboid(0x5b3e31,s*4.29,10.61,z*.6+2.31,.53,3.6,.12);
     }
 
     private static void shirt(){
@@ -102,27 +110,27 @@ final class Costume {
 
     private static void arm(int s){
         part=s<0?Part.LEFT:Part.RIGHT;
-        double x=s*5.31;
-        box(WOOL,x,22.67,0,3.45,2.23,5.09);
-        box(DARK,x,21.98,0,3.63,1.3,4.85);
-        box(FOLD,x,18.52,.13,2.99,3.54,3.79);
-        box(0xf0d4ae,x,17.83,.24,3.29,1.45,4.11);
-        box(SKIN,x,14,.46,2.49,3.86,2.97);
-        box(0xcd845c,x,12.3,.91,2.56,2.24,2.82);
-        box(SKIN,x-s*.89,12.99,2.33,.84,1.46,1.01);
+        double x=s*SHOULDER;
+        cuboid(WOOL,x,22.67,0,4.95,2.23,5.85);
+        cuboid(DARK,x,21.98,0,5.03,1.3,5.74);
+        cuboid(FOLD,x,18.52,.11,4.57,3.54,4.71);
+        cuboid(0xf0d4ae,x,17.83,.18,4.82,1.45,4.93);
+        cuboid(SKIN,x,14,.32,4.23,3.86,4.19);
+        cuboid(0xcd845c,x,12.3,.57,4.29,2.24,4.14);
+        cuboid(SKIN,x-s*1.52,12.91,2.68,1.13,1.41,.84);
         for(int i=0;i<3;i++)
-            box(i==1?0xd28a5d:SKIN,x+s*.93,11.98+(i==2?.29:0),.13+i*.81,.82,1.51,.77);
+            cuboid(i==1?0xd28a5d:SKIN,x+s*1.48,11.98+(i==2?.29:0),-.63+i*1.26,1.42,1.51,1.22);
     }
 
     private static void ledger(){
         part=Part.BOOK;
-        box(0xe3bd83,-5.27,8.48,1.44,3.26,4.08,.88);
+        cuboid(0xe3bd83,GRIP,8.48,1.44,3.26,4.08,.88);
         for(int s:new int[]{-1,1})
-            box(0x7d2f29,-5.27,8.31,1.44+s*.58,3.58,4.42,.34);
-        box(0x602725,-6.93,8.32,1.44,.44,4.4,1.61);
-        for(double y:new double[]{8.77,11.85})box(HIDE,-6.94,y,1.44,.49,.28,1.69);
-        box(LEATHER,-3.93,10.14,1.44,1.07,.62,1.64);
-        box(GOLD,-4.22,10.23,2.29,.43,.43,.22);
+            cuboid(0x7d2f29,GRIP,8.31,1.44+s*.58,3.58,4.42,.34);
+        cuboid(0x602725,GRIP-1.66,8.32,1.44,.44,4.4,1.61);
+        for(double y:new double[]{8.77,11.85})cuboid(HIDE,GRIP-1.67,y,1.44,.49,.28,1.69);
+        cuboid(LEATHER,GRIP+1.34,10.14,1.44,1.07,.62,1.64);
+        cuboid(GOLD,GRIP+1.05,10.23,2.29,.43,.43,.22);
     }
 
     private static void face(){

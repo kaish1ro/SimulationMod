@@ -39,15 +39,15 @@ public final class ElderRenderer extends EntityRenderer<Elder> {
             if(part==Costume.Part.BOOK || part==Costume.Part.LEFT || part==Costume.Part.RIGHT){
                 // The ledger follows the wrist even while the shoulders rise.
                 int side=part==Costume.Part.RIGHT?1:-1;
-                pose.m_85837_(side*5.31,23.7+.07*breath,0);
-                pose.m_252781_(Axis.f_252403_.m_252977_(side*(3+.42f*breath)));
+                pose.m_85837_(side*Costume.SHOULDER,23.7+.07*breath,0);
+                pose.m_252781_(Axis.f_252403_.m_252977_(side*(1.65f+.35f*breath)));
                 pose.m_252781_(Axis.f_252529_.m_252977_((side<0?-5:2)+.9f*breath));
-                pose.m_85837_(-side*5.31,-23.7,0);
+                pose.m_85837_(-side*Costume.SHOULDER,-23.7,0);
                 if(part==Costume.Part.BOOK){
-                    pose.m_85837_(-5.27,12.42,1.44);
+                    pose.m_85837_(Costume.GRIP,12.42,1.44);
                     pose.m_252781_(Axis.f_252403_.m_252977_(-9));
                     pose.m_252781_(Axis.f_252436_.m_252977_(23));
-                    pose.m_85837_(5.27,-12.42,-1.44);
+                    pose.m_85837_(-Costume.GRIP,-12.42,-1.44);
                 }
             } else if(part!=Costume.Part.COAT){
                 pose.m_85837_(0,25.9+.08*breath,0);
